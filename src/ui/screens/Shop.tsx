@@ -30,7 +30,7 @@ export function ShopScreen() {
     <div className="page">
       <h2>{t('nav_shop')}</h2>
       <Tabs value={cat} onChange={setCat} options={[
-        { v: 'fish', label: t('shop_fish') }, { v: 'food', label: t('shop_food') }, { v: 'equipment', label: t('shop_equipment') },
+        { v: 'fish', label: t('shop_fish') }, { v: 'food', label: t('shop_food') }, { v: 'equipment', label: t('shop_equipment') }, { v: 'media', label: t('shop_media') }, { v: 'water', label: t('shop_water') },
         { v: 'decoration', label: t('shop_decoration') }, { v: 'treatment', label: t('shop_treatment') }, { v: 'facility', label: t('shop_facility') }
       ]} />
       {cat !== 'facility' && (

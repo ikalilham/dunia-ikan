@@ -53,6 +53,24 @@ async function run(viewport, tag) {
   await page.waitForTimeout(400);
   check(`${tag}: clean starts cooldown`, await page.getByTestId('clean').isDisabled());
 
+  // water change uses one dose of conditioner
+  await page.getByTestId('water-10').click();
+  await page.waitForTimeout(400);
+  const condTxt = await page.getByTestId('conditioner').locator('xpath=..').innerText();
+  check(`${tag}: water change uses conditioner`, /9/.test(condTxt), condTxt);
+  check(`${tag}: water test strip visible`, await page.getByTestId('water-test').isVisible());
+
+  // filter media: two slots in the starter filter, rinse in tank water
+  await page.getByRole('tab', { name: 'Filter' }).click();
+  const slots = await page.getByTestId('media-slot').count();
+  check(`${tag}: starter filter has 2 media`, slots === 2, String(slots));
+  await page.getByTestId('rinse-tank').first().click();
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/${tag}-filter.png` });
+  await page.getByRole('tab', { name: 'Tes air' }).click();
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: `${OUT}/${tag}-water.png` });
+
   // fish inspect via list
   await page.getByRole('tab', { name: /Ikan/ }).click();
   await page.getByTestId('fish-row').first().click();
@@ -70,11 +88,12 @@ async function run(viewport, tag) {
 
   // shop: buy a fish into the aquarium
   await page.getByTestId('nav-shop').click();
+  const coinsBefore = Number((await page.getByTestId('coins').innerText()).replace(/\D/g, ''));
   await page.getByTestId('shop-fantail').getByRole('button').click();
   await page.getByTestId('buy-into-aquarium').click();
   await page.waitForTimeout(500);
   const coins1 = (await page.getByTestId('coins').innerText()).replace(/\D/g, '');
-  check(`${tag}: buying Fantail costs 50`, coins1 === String(300 - 50), coins1);
+  check(`${tag}: buying Fantail costs 50`, coins1 === String(coinsBefore - 50), `${coinsBefore} -> ${coins1}`);
   await page.screenshot({ path: `${OUT}/${tag}-shop.png` });
 
   // locked species cannot be bought

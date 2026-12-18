@@ -90,8 +90,8 @@ export function AquariumScene({ facility, fish, q }: { facility: Facility; fish:
       <Glass W={W} H={H} D={D} t={glassT} algae={Math.max(0, (60 - facility.cleanliness) / 60)} />
       {/* rim and lid light */}
       <mesh position={[0, H + 0.01, 0]}><boxGeometry args={[W + 0.02, 0.02, D + 0.02]} /><meshStandardMaterial color="#1d1d1f" transparent opacity={0.9} /></mesh>
-      <mesh position={[0, H + 0.025, 0]}><boxGeometry args={[W * 0.9, 0.012, D * 0.4]} /><meshStandardMaterial color="#222" emissive="#bfe8ff" emissiveIntensity={0.25} /></mesh>
-      <pointLight position={[0, H - 0.02, 0]} intensity={0.6} distance={H * 3} color="#d9f2ff" />
+      <mesh position={[0, H + 0.025, 0]}><boxGeometry args={[W * 0.9, 0.012, D * 0.4]} /><meshStandardMaterial color="#222" emissive="#bfe8ff" emissiveIntensity={0.25 * Math.min(1.5, facility.lightHours / 8)} /></mesh>
+      {facility.lightHours > 0 && <pointLight position={[0, H - 0.02, 0]} intensity={0.6 * Math.min(1.5, facility.lightHours / 8)} distance={H * 3} color="#d9f2ff" />}
     </group>
   );
 }

@@ -12,7 +12,7 @@ Ada dua bagian: **Supabase** (akun, database, logika game di server) dan **Cloud
      npx supabase link --project-ref <PROJECT-REF>
      npx supabase db push          # menjalankan supabase/migrations/*.sql berurutan
      ```
-   - **Manual:** buka *SQL Editor* di dashboard, lalu jalankan isi file di `supabase/migrations/` satu per satu sesuai urutan nama file (0001 → 0004).
+   - **Manual:** buka *SQL Editor* di dashboard, lalu jalankan isi file di `supabase/migrations/` satu per satu sesuai urutan nama file (0001 → 0007). Kalau 0001–0004 sudah pernah dijalankan, cukup jalankan 0005, 0006, 0007; data pemain lama otomatis disesuaikan.
 3. *Authentication → Providers → Email*: aktifkan. Biarkan "Confirm email" menyala untuk produksi.
 4. *Authentication → URL Configuration*:
    - **Site URL**: alamat Cloudflare Pages kamu, mis. `https://dunia-ikan.pages.dev`

@@ -5,10 +5,10 @@ Tanggal: 18 Desember 2026. Semua hasil di bawah dari menjalankan perintah sunggu
 | Uji | Perintah | Hasil |
 |---|---|---|
 | Cek tipe + build produksi | `npm run build` | lulus, tanpa error |
-| Unit test aturan game | `npm test` | **17/17 lulus** |
-| Database (PostgreSQL 16 lokal, 4 migrasi) | `npm run test:db` | **semua lulus** |
-| Kesetaraan SQL vs TypeScript (12 jam simulasi) | bagian dari `test:db` | selisih maks 2,6e-13 (batas 1e-6) |
-| Browser end-to-end (Chrome, WebGL SwiftShader), desktop 1280×800 + HP 390×844 | `npm run test:e2e` | **27/27 cek lulus**, tanpa error halaman |
+| Unit test aturan game | `npm test` | **24/24 lulus** |
+| Database (PostgreSQL 16 lokal, 7 migrasi) | `npm run test:db` | **semua lulus** (gameplay + kimia air) |
+| Kesetaraan SQL vs TypeScript (12 jam simulasi) | bagian dari `test:db` | selisih maks ~2e-13 (batas 1e-6), termasuk amonia, nitrit, nitrat, pH, bakteri, dan kondisi media filter |
+| Browser end-to-end (Chrome, WebGL SwiftShader), desktop 1280×800 + HP 390×844 | `npm run test:e2e` | **33/33 cek lulus**, tanpa error halaman |
 
 ## Yang dicek tes database (`supabase/tests/test_gameplay.sql`)
 
@@ -26,9 +26,19 @@ Tanggal: 18 Desember 2026. Semua hasil di bawah dari menjalankan perintah sunggu
 - **Pemain A tidak bisa membaca data pemain B** (RLS).
 - Progres offline dibatasi 24 jam dan ikan tidak mati.
 
+## Yang dicek tes kimia air (`supabase/tests/test_water.sql`)
+
+- Dunia awal: filter berisi 2 media, bakteri matang, kimia air ada di state, hadiah penetral klorin.
+- Slot media penuh ditolak; bilas air akuarium menjaga bakteri, bilas air keran membunuhnya; media tahan lama kembali saat dilepas; kapas tidak bisa dibilas; slot/nilai tidak valid ditolak.
+- Lampu dibatasi 0–14 jam, kolam tidak bisa diatur; termostat dibatasi rentang alat.
+- Ganti air tanpa penetral membunuh bakteri; dengan penetral memakai 1 dosis.
+- Bakteri starter menambah koloni; item lain ditolak.
+- Klien tetap tidak bisa menulis kimia air langsung atau memanggil fungsi internal.
+- Uji upgrade: database lama (migrasi 1–4) dengan pemain yang sudah ada, lalu migrasi 5–7 → filter lama otomatis diberi spons + keramik, bakteri matang, penetral klorin diberikan.
+
 ## Yang dicek tes browser (`scripts/e2e.mjs`, Mode Lokal)
 
-Masuk Mode Lokal (300 koin) → scene akuarium 3D tampil → beri makan (porsi 20→19) → bersihkan (tombol masuk cooldown) → pilih ikan, panel inspeksi muncul, reset kamera → scene kolam 3D tampil → beli Fantail ke akuarium (−50 koin) → spesies terkunci tidak punya tombol beli → tantangan "punya 3 ikan" bisa diklaim, koin bertambah, tidak bisa diklaim ulang → Koleksi/Inventaris/Profil/Pengaturan terbuka → muat ulang halaman, progres tetap → kualitas Rendah tetap merender. Dijalankan di ukuran desktop dan HP.
+Masuk Mode Lokal (300 koin) → scene akuarium 3D tampil → beri makan (porsi 20→19) → bersihkan (tombol masuk cooldown) → ganti air 10% memakai 1 penetral klorin → strip tes air tampil → tab Filter menampilkan 2 media dan bilas berhasil → pilih ikan, panel inspeksi muncul, reset kamera → scene kolam 3D tampil → beli Fantail ke akuarium (−50 koin) → spesies terkunci tidak punya tombol beli → tantangan "punya 3 ikan" bisa diklaim, koin bertambah, tidak bisa diklaim ulang → Koleksi/Inventaris/Profil/Pengaturan terbuka → muat ulang halaman, progres tetap → kualitas Rendah tetap merender. Dijalankan di ukuran desktop dan HP.
 
 Screenshot ada di `docs/screenshots/`.
 

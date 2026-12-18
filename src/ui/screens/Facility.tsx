@@ -6,10 +6,10 @@ import { EXTRA_FACILITY, ENV, lvl } from '../../core/catalog/facilities';
 import { ITEM_BY_ID } from '../../core/catalog/items';
 import { SPECIES_BY_ID } from '../../core/catalog/species';
 import { levelFromXp } from '../../core/progression';
-import { compatStress, marketValue, sellPrice, stageOf, weightGrams } from '../../core/sim';
+import { ammoniaToxicity, compatStress, equipmentStats, marketValue, phDeviation, sellPrice, stageOf, weightGrams } from '../../core/sim';
 import { Bar, Coin, ConfirmButton, Empty, FishGlyph, Modal, Pill, Rarity, Tabs, fmt, useT } from '../components/common';
 
-type Tab = 'fish' | 'care' | 'equip' | 'decor' | 'facility';
+type Tab = 'fish' | 'care' | 'water' | 'filter' | 'equip' | 'decor' | 'facility';
 
 export function FacilityScreen({ kind }: { kind: FacilityKind }) {
   const { t } = useT();
@@ -51,6 +51,8 @@ export function FacilityScreen({ kind }: { kind: FacilityKind }) {
             <Bar label={t('waste')} value={facility.waste} invert />
             <Bar label={t('temperature')} value={(facility.temperature - 10) * 4} suffix={`${facility.temperature.toFixed(1)}°C`} />
           </div>
+          <WaterTest f={facility} />
+          {waterWarnings(facility, fish).map((k) => <p key={k} className="hud-warn">⚠ {t(k)}</p>)}
           {warnCompat && <p className="hud-warn">⚠ {t('compat_warn')}</p>}
           {hungryPred && <p className="hud-warn">⚠ {t('predator_risk')}</p>}
         </div>
@@ -65,12 +67,14 @@ export function FacilityScreen({ kind }: { kind: FacilityKind }) {
       <div className={`dock ${panelOpen ? 'open' : ''}`}>
         <button className="dock-handle" onClick={() => setPanelOpen(!panelOpen)} aria-expanded={panelOpen}>{panelOpen ? '▾' : '▴'}</button>
         <Tabs value={tab} onChange={(v) => { setTab(v); setPanelOpen(true); }} options={[
-          { v: 'care', label: t('feed') }, { v: 'fish', label: t('fish'), badge: fish.length },
+          { v: 'care', label: t('feed') }, { v: 'water', label: t('water_test') }, { v: 'filter', label: t('tab_filter') }, { v: 'fish', label: t('fish'), badge: fish.length },
           { v: 'equip', label: t('equipment') }, { v: 'decor', label: t('decorations') }, { v: 'facility', label: t('facility') }
         ]} />
         {panelOpen && (
           <div className="dock-body">
             {tab === 'care' && <CarePanel f={facility} fish={fish} state={view} />}
+            {tab === 'water' && <WaterPanel f={facility} state={view} />}
+            {tab === 'filter' && <FilterPanel f={facility} state={view} />}
             {tab === 'fish' && <FishList fish={fish} />}
             {tab === 'equip' && <EquipPanel f={facility} state={view} />}
             {tab === 'decor' && <DecorPanel f={facility} state={view} />}
@@ -96,6 +100,8 @@ function CarePanel({ f, fish, state }: { f: Facility; fish: Fish[]; state: World
   const waterWait = minsLeft(f.lastWaterChangeAt, ENV.waterChangeCooldownH, now);
   const V = lvl(f.kind, f.level).volumeL;
   const avgHunger = fish.length ? fish.reduce((a, b) => a + b.hunger, 0) / fish.length : 0;
+  const condQty = state.inventory.find((i) => i.itemId === 'water_conditioner')?.qty ?? 0;
+  const [cond, setCond] = useState(true);
   return (
     <div className="care">
       <section>
@@ -115,11 +121,131 @@ function CarePanel({ f, fish, state }: { f: Facility; fish: Fish[]; state: World
           {t('clean')} {cleanWait > 0 ? `(${cleanWait}m)` : ''}
         </button>
         {([10, 25, 50] as const).map((p) => (
-          <button key={p} className="btn" disabled={busy || waterWait > 0} onClick={() => act({ type: 'waterChange', facilityId: f.id, percent: p })} data-testid={`water-${p}`}>
+          <button key={p} className="btn" disabled={busy || waterWait > 0} onClick={() => act({ type: 'waterChange', facilityId: f.id, percent: p, conditioner: cond && condQty > 0 })} data-testid={`water-${p}`}>
             {t('water_change')} {p}% {waterWait > 0 ? `(${waterWait}m)` : <Coin n={Math.ceil(V * (p / 100) * ENV.waterChangeCostPerL)} size="sm" />}
           </button>
         ))}
       </section>
+      <label className="check small"><input type="checkbox" checked={cond && condQty > 0} disabled={condQty === 0} onChange={(e) => setCond(e.target.checked)} data-testid="conditioner" />
+        {t('conditioner')} ({condQty} {t('dose')})</label>
+    </div>
+  );
+}
+
+const ppm = (v: number) => (v < 0.01 ? '0' : v < 1 ? v.toFixed(2) : v < 10 ? v.toFixed(1) : v.toFixed(0));
+const tone = (v: number, warn: number, bad: number) => (v >= bad ? 'bad' : v >= warn ? 'mid' : 'good');
+
+/** Compact "test kit" strip shown in the HUD. */
+function WaterTest({ f }: { f: Facility }) {
+  const { t } = useT();
+  const tox = ammoniaToxicity(f);
+  const cap = equipmentStats(f).bioCap;
+  const bac = Math.min(f.bacteriaA, f.bacteriaN) / cap * 100;
+  const phTone = f.ph < 6.5 || f.ph > 8.3 ? 'mid' : 'good';
+  return (
+    <div className="wtest" data-testid="water-test">
+      <span className={tone(tox, 0.25, 0.5)} title={t('ammonia')}>NH₃ <b>{ppm(f.ammonia)}</b></span>
+      <span className={tone(f.nitrite, 0.25, 1)} title={t('nitrite')}>NO₂ <b>{ppm(f.nitrite)}</b></span>
+      <span className={tone(f.nitrate, 40, 80)} title={t('nitrate')}>NO₃ <b>{ppm(f.nitrate)}</b></span>
+      <span className={phTone} title={t('ph')}>pH <b>{f.ph.toFixed(1)}</b></span>
+      <span className={bac >= 50 ? 'good' : bac >= 20 ? 'mid' : 'bad'} title={t('bacteria')}>🦠 <b>{Math.round(bac)}%</b></span>
+    </div>
+  );
+}
+
+function waterWarnings(f: Facility, fish: Fish[]) {
+  const w: ('warn_ammonia' | 'warn_nitrite' | 'warn_nitrate' | 'warn_ph' | 'warn_clog' | 'cycle_new')[] = [];
+  if (ammoniaToxicity(f) > 0.25) w.push('warn_ammonia');
+  if (f.nitrite > 0.5) w.push('warn_nitrite');
+  if (f.nitrate > 60) w.push('warn_nitrate');
+  if (fish.some((x) => phDeviation(f.ph, SPECIES_BY_ID[x.speciesId]) > 0.3)) w.push('warn_ph');
+  if (f.equipment.some((e) => e.on && (e.media ?? []).some((m) => m.clog > 75))) w.push('warn_clog');
+  if (Math.min(f.bacteriaA, f.bacteriaN) / equipmentStats(f).bioCap < 0.2) w.push('cycle_new');
+  return w;
+}
+
+function WaterPanel({ f, state }: { f: Facility; state: WorldState }) {
+  const { t, x } = useT();
+  const act = useGame((s) => s.act);
+  const busy = useGame((s) => s.busy);
+  const cap = equipmentStats(f).bioCap;
+  const fishHere = state.fish.filter((p) => p.facilityId === f.id);
+  const bottles = state.inventory.find((i) => i.itemId === 'water_bacteria')?.qty ?? 0;
+  const [light, setLight] = useState(f.lightHours);
+  const rows: [string, string, string, string][] = [
+    [t('ammonia'), `${ppm(f.ammonia)} ppm`, tone(ammoniaToxicity(f), 0.25, 0.5), '0'],
+    [t('nitrite'), `${ppm(f.nitrite)} ppm`, tone(f.nitrite, 0.25, 1), '0'],
+    [t('nitrate'), `${ppm(f.nitrate)} ppm`, tone(f.nitrate, 40, 80), '< 40'],
+    [t('ph'), f.ph.toFixed(2), f.ph < 6.5 || f.ph > 8.3 ? 'mid' : 'good', fishHere.length ? rangeOf(fishHere) : '6.5–8.0'],
+    [t('bacteria'), `${Math.round((f.bacteriaA / cap) * 100)}% / ${Math.round((f.bacteriaN / cap) * 100)}%`, Math.min(f.bacteriaA, f.bacteriaN) / cap >= 0.5 ? 'good' : 'mid', '> 50%']
+  ];
+  return (
+    <div className="care">
+      <table className="wtable"><tbody>
+        {rows.map(([k, v, tn, ideal]) => <tr key={k}><td>{k}</td><td className={tn}><b>{v}</b></td><td className="muted">ideal {ideal}</td></tr>)}
+      </tbody></table>
+      {bottles > 0 && <button className="btn" disabled={busy} onClick={() => act({ type: 'useWater', facilityId: f.id, itemId: 'water_bacteria' })}>{t('use_bacteria')} ×{bottles}</button>}
+      {f.kind === 'aquarium' && (
+        <label><span>{t('light')}: <b>{light} {t('hours_day')}</b></span>
+          <input type="range" min={0} max={14} step={1} value={light} onChange={(e) => setLight(+e.target.value)}
+            onPointerUp={() => light !== f.lightHours && act({ type: 'setLight', facilityId: f.id, hours: light })}
+            onKeyUp={() => light !== f.lightHours && act({ type: 'setLight', facilityId: f.id, hours: light })} data-testid="light" />
+          <small className="muted">{t('light_hint')}</small></label>
+      )}
+      <p className="small muted">{x({ id: 'Amonia dari kotoran ikan diubah bakteri menjadi nitrit, lalu nitrat. Nitrat hanya hilang lewat ganti air dan tanaman.', en: 'Bacteria turn ammonia from fish waste into nitrite, then nitrate. Nitrate only leaves through water changes and plants.' })}</p>
+    </div>
+  );
+}
+const rangeOf = (fish: Fish[]) => {
+  const lo = Math.max(...fish.map((x) => SPECIES_BY_ID[x.speciesId].phMin)), hi = Math.min(...fish.map((x) => SPECIES_BY_ID[x.speciesId].phMax));
+  return lo <= hi ? `${lo}–${hi}` : `${lo}–${hi} ⚠`;
+};
+
+function FilterPanel({ f, state }: { f: Facility; state: WorldState }) {
+  const { t, x } = useT();
+  const act = useGame((s) => s.act);
+  const busy = useGame((s) => s.busy);
+  const st = equipmentStats(f);
+  const filters = f.equipment.filter((e) => ITEM_BY_ID[e.itemId]?.equip?.type === 'filter');
+  const owned = state.inventory.filter((i) => ITEM_BY_ID[i.itemId]?.media && i.qty > 0);
+  if (!filters.length) return <p className="muted">{t('no_filter')}</p>;
+  return (
+    <div className="filters-panel">
+      {filters.map((e) => {
+        const it = ITEM_BY_ID[e.itemId]; const slots = it.equip!.slots ?? 2; const media = e.media ?? [];
+        const info = st.filters.find((fi) => fi.e.id === e.id);
+        const flowPct = info ? Math.round(Math.min(1, info.eff) * 100) : 0;
+        return (
+          <div key={e.id} className="filter-card" data-testid="filter-card">
+            <div className="row"><b>{x(it.name)}</b><Pill>Lv {e.level}</Pill><Pill tone={e.on ? 'ok' : 'warn'}>{e.on ? `${t('flow')} ${flowPct}%` : t('off')}</Pill></div>
+            <div className="slots">
+              {Array.from({ length: slots }, (_, i) => {
+                const m = media[i];
+                if (!m) return <div key={i} className="slot empty">{t('empty_slot')}</div>;
+                const md = ITEM_BY_ID[m.itemId]; const spec = md.media!;
+                return (
+                  <div key={i} className={`slot k-${spec.kind}`} data-testid="media-slot">
+                    <b>{x(md.name)}</b>
+                    <div className="mini"><span>{t('clog')}</span><div className="bar-track"><div className={`bar-fill ${m.clog > 75 ? 'bad' : m.clog > 45 ? 'mid' : 'good'}`} style={{ width: `${m.clog}%` }} /></div></div>
+                    {(spec.lifeHours || spec.kind === 'zeolite') && <div className="mini"><span>{t('life')}</span><div className="bar-track"><div className={`bar-fill ${m.life < 20 ? 'bad' : 'good'}`} style={{ width: `${m.life}%` }} /></div></div>}
+                    <div className="row">
+                      {spec.durable && <button className="btn small" disabled={busy} onClick={() => act({ type: 'rinseMedia', facilityId: f.id, equipmentId: e.id, slot: i, water: 'tank' })} data-testid="rinse-tank">{t('rinse_tank')}</button>}
+                      {spec.durable && <ConfirmButton className="btn small ghost" disabled={busy} confirm={t('rinse_tap_warn')} onConfirm={() => act({ type: 'rinseMedia', facilityId: f.id, equipmentId: e.id, slot: i, water: 'tap' })}>{t('rinse_tap')}</ConfirmButton>}
+                      <button className="btn small ghost" disabled={busy} onClick={() => act({ type: 'removeMedia', facilityId: f.id, equipmentId: e.id, slot: i })}>{t('remove')}</button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            {media.length < slots && owned.length > 0 && (
+              <div className="chips"><span className="small muted">{t('add_media')}:</span>
+                {owned.map((o) => <button key={o.itemId} className="chip" disabled={busy} onClick={() => act({ type: 'addMedia', facilityId: f.id, equipmentId: e.id, itemId: o.itemId })} data-testid={`add-${o.itemId}`}>{x(ITEM_BY_ID[o.itemId].name)} ×{o.qty}</button>)}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      <p className="small muted">{t('media_hint')}</p>
     </div>
   );
 }
@@ -211,7 +337,8 @@ function EquipPanel({ f, state }: { f: Facility; state: WorldState }) {
       <div className="equip-list">
         {f.equipment.map((e) => { const it = ITEM_BY_ID[e.itemId]; const cost = Math.ceil(it.price * 0.5 * e.level); return (
           <div key={e.id} className="equip-row">
-            <div><b>{x(it.name)}</b> <Pill>Lv {e.level}</Pill><br /><small className="muted">{x(it.description)}</small></div>
+            <div><b>{x(it.name)}</b> <Pill>Lv {e.level}</Pill><br /><small className="muted">{x(it.description)}</small>
+              {it.equip?.type === 'heater' && <Thermostat f={f} e={e} />}</div>
             <div className="row">
               <button className={`toggle ${e.on ? 'on' : ''}`} disabled={busy} onClick={() => act({ type: 'toggleEquipment', facilityId: f.id, equipmentId: e.id })} aria-pressed={e.on}>{e.on ? t('on') : t('off')}</button>
               {e.level < 3 && <ConfirmButton className="btn small" disabled={busy} confirm={<><Coin n={cost} size="sm" />?</>} onConfirm={() => act({ type: 'upgradeEquipment', facilityId: f.id, equipmentId: e.id })}>{t('equip_upgrade')}</ConfirmButton>}
@@ -223,6 +350,19 @@ function EquipPanel({ f, state }: { f: Facility; state: WorldState }) {
       {owned.length > 0 && <><h4>{t('install')}</h4><div className="chips">{owned.map((i) => <button key={i.itemId} className="chip" disabled={busy || f.equipment.length >= L.equipSlots} onClick={() => act({ type: 'install', facilityId: f.id, itemId: i.itemId })}>{x(ITEM_BY_ID[i.itemId].name)} ×{i.qty}</button>)}</div></>}
       {owned.length === 0 && <p className="muted small">{t('nav_shop')} → {t('shop_equipment')}</p>}
     </div>
+  );
+}
+
+function Thermostat({ f, e }: { f: Facility; e: Facility['equipment'][number] }) {
+  const { t } = useT();
+  const act = useGame((s) => s.act);
+  const eq = ITEM_BY_ID[e.itemId].equip!;
+  const [v, setV] = useState(e.setting ?? eq.power);
+  const commit = () => v !== (e.setting ?? eq.power) && act({ type: 'setThermostat', facilityId: f.id, equipmentId: e.id, value: v });
+  return (
+    <label className="thermo"><span>{t('thermostat')}: <b>{v.toFixed(1)}°C</b></span>
+      <input type="range" min={eq.min ?? 16} max={eq.max ?? 32} step={0.5} value={v} onChange={(ev) => setV(+ev.target.value)} onPointerUp={commit} onKeyUp={commit} data-testid="thermostat" />
+    </label>
   );
 }
 

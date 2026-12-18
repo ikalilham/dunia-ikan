@@ -44,7 +44,23 @@ const D = {
   inspect: ['Lihat', 'Inspect'], hint_select: ['Ketuk ikan untuk melihat detailnya. Geser untuk memutar kamera, cubit atau scroll untuk zoom.', 'Tap a fish to inspect it. Drag to orbit, pinch or scroll to zoom.'],
   equip_upgrade: ['Tingkatkan', 'Upgrade'], percent: ['persen', 'percent'], empty_inventory: ['Inventaris kosong.', 'Inventory is empty.'],
   facility: ['Fasilitas', 'Facility'], next_level: ['Level berikutnya', 'Next level'], avatar: ['Avatar', 'Avatar'],
-  predator_risk: ['Predator lapar bisa memangsa ikan kecil!', 'Hungry predators may eat small fish!']
+  predator_risk: ['Predator lapar bisa memangsa ikan kecil!', 'Hungry predators may eat small fish!'],
+  water_test: ['Tes air', 'Water test'], ammonia: ['Amonia', 'Ammonia'], nitrite: ['Nitrit', 'Nitrite'], nitrate: ['Nitrat', 'Nitrate'], ph: ['pH', 'pH'],
+  bacteria: ['Bakteri baik', 'Good bacteria'], cycle_new: ['Filter belum matang: amonia/nitrit bisa naik. Pakai bakteri starter, zeolit, atau ganti air rutin.', 'Filter not cycled yet: ammonia/nitrite may rise. Use bottled bacteria, zeolite, or regular water changes.'],
+  warn_ammonia: ['Amonia beracun! Ganti air dan cek filter.', 'Toxic ammonia! Change water and check the filter.'],
+  warn_nitrite: ['Nitrit tinggi! Ganti air, jangan bilas media dengan air keran.', 'High nitrite! Change water; do not rinse media in tap water.'],
+  warn_nitrate: ['Nitrat menumpuk, saatnya ganti air.', 'Nitrate is building up; time for a water change.'],
+  warn_ph: ['pH tidak cocok untuk sebagian ikan di sini.', 'pH does not suit some fish here.'],
+  warn_clog: ['Media filter mampet, aliran melemah. Bilas medianya.', 'Filter media is clogged and flow is weak. Rinse it.'],
+  tab_filter: ['Filter', 'Filter'], flow: ['Aliran', 'Flow'], media: ['Media filter', 'Filter media'], clog: ['Kotor', 'Clogged'], life: ['Sisa', 'Left'],
+  rinse_tank: ['Bilas air akuarium', 'Rinse in tank water'], rinse_tap: ['Bilas air keran', 'Rinse in tap water'], remove: ['Lepas', 'Remove'],
+  rinse_tap_warn: ['Air keran membunuh bakteri di media ini. Yakin?', 'Tap water kills the bacteria on this media. Sure?'],
+  add_media: ['Tambah media', 'Add media'], empty_slot: ['Slot kosong', 'Empty slot'], no_filter: ['Belum ada filter. Pasang filter di tab Peralatan.', 'No filter yet. Install one in the Equipment tab.'],
+  media_hint: ['Urutan ideal: mekanik (spons/kapas) → biologis (keramik/bio-ball) → kimia (karbon, zeolit, karang, gambut).', 'Ideal order: mechanical (sponge/wool) → biological (ceramic/bio-balls) → chemical (carbon, zeolite, coral, peat).'],
+  thermostat: ['Termostat', 'Thermostat'], light: ['Lampu', 'Light'], hours_day: ['jam/hari', 'h/day'],
+  light_hint: ['Lampu lebih lama = tanaman senang tapi lumut cepat tumbuh.', 'Longer light = happy plants but faster algae.'],
+  conditioner: ['Pakai penetral klorin', 'Use water conditioner'], use_bacteria: ['Tuang bakteri starter', 'Add bottled bacteria'],
+  shop_media: ['Media filter', 'Filter media'], shop_water: ['Perawatan air', 'Water care'], dose: ['dosis', 'doses']
 } as const satisfies Record<string, readonly [string, string]>;
 
 export type Key = keyof typeof D;

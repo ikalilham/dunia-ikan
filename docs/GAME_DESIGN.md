@@ -113,6 +113,39 @@ XP untuk level L = 60 × (L − 1)^1,6 (kumulatif). Batas XP harian per sumber (
 
 Status: terkunci / aktif / selesai (bisa diklaim) / sudah diklaim (dengan waktu klaim). Klaim divalidasi server dan hanya bisa sekali. Ditambah 5 prestasi yang otomatis memberi koin.
 
+## Kimia air & media filter (v1.1)
+
+Setiap fasilitas punya **amonia, nitrit, nitrat (ppm), pH, dan dua koloni bakteri baik** (pengurai amonia dan pengurai nitrit). Semuanya terlihat di strip "Tes air" dan tab **Tes air**.
+
+**Siklus nitrogen per jam:**
+- Ikan menghasilkan amonia = Σ(ukuran × faktor limbah × 5) / volume; kotoran (limbah) menambah 0,0003 × limbah. Tanaman menyerap sedikit amonia dan nitrat.
+- Bakteri A mengubah amonia → nitrit, bakteri N mengubah nitrit → nitrat (×1,35). Kecepatan = 0,5 × koloni / volume × faktor suhu × faktor oksigen.
+- Koloni tumbuh logistik menuju **kapasitas biologis** (luas permukaan media + permukaan dasar: akuarium 10, kolam 80), hanya bila ada "makanan" (amonia/nitrit). Tanpa makanan koloni pelan-pelan menyusut. Filter yang dimatikan tidak dihitung, jadi bakterinya ikut mati perlahan.
+- Fasilitas awal sudah matang (bakteri 80%). Fasilitas yang baru dibeli **belum matang**: amonia naik dulu, lalu nitrit, ±6–7 hari sampai stabil. Bantu dengan bakteri starter, zeolit, atau ganti air.
+- Nitrifikasi menurunkan pH sedikit; pH ditarik pelan ke 7,4 (air keran). Karang menahan pH di ±8,0, gambut menurunkan ke ±6,5.
+- Racun amonia naik dengan pH: efek = amonia × 10^(pH − 7,5).
+
+**Efek ke ikan:** stres naik karena amonia, nitrit, nitrat > 40, dan pH di luar rentang spesies. Kesehatan turun bila amonia efektif > 0,5, nitrit > 1, nitrat > 100, atau pH meleset > 0,8. Setiap spesies punya rentang pH (mas koki 7,0–8,0, discus 5,5–7,0, dst.).
+
+**Media filter** (slot: dasar 2, canggih 3, eksternal 4, premium 5; filter baru dijual tanpa media):
+
+| Media | Jenis | Permukaan bakteri | Catatan |
+|---|---|---|---|
+| Spons filter | mekanik | 15 | menyaring kotoran, bisa dibilas |
+| Kapas filter | mekanik halus | 2 | paling jernih, mampet 3× lebih cepat, harus diganti |
+| Ring keramik | biologis | 40 | rumah utama bakteri, bisa dibilas |
+| Bio-ball | biologis | 30 | lebih murah, cocok kolam |
+| Karbon aktif | kimia | 5 | kualitas air +5, lumut lebih lambat, habis ±14 hari |
+| Zeolit | kimia | 5 | menyerap amonia langsung sampai jenuh |
+| Pecahan karang | buffer | 10 | pH ke ±8,0 |
+| Gambut | asam | 5 | pH ke ±6,5, habis ±3 minggu |
+
+- Media makin **mampet** seiring kotoran; aliran filter turun hingga 60% dan penyaringan melemah.
+- **Bilas air akuarium**: kotoran hilang 85%, bakteri di media itu hilang 10%. **Bilas air keran**: bersih total, tapi 90% bakteri di media itu mati. Melepas media membuang bakterinya; media tahan lama kembali ke inventaris, media habis pakai dibuang.
+- **Ganti air** memakai 1 dosis **penetral klorin** (default). Tanpa penetral, klorin membunuh hingga 30% bakteri (pada 50%) dan ikan stres.
+- **Termostat** pemanas 20–32 °C (hanya memanaskan), pendingin 16–26 °C (hanya mendinginkan).
+- **Lampu akuarium** 0–14 jam/hari: makin lama, lumut makin cepat. Kolam memakai cahaya matahari.
+
 ## Audio
 
 Semua suara disintesis dengan Web Audio API (klik, pakan, gelembung, cipratan, beli, prestasi, ambience bawah air, musik pentatonik lembut). Tidak ada file audio berhak cipta.
