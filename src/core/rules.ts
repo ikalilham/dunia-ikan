@@ -4,12 +4,12 @@
 // In online mode the server runs the SQL twin of these rules (supabase/migrations/0003_game_logic.sql)
 // and the client always replaces its state with what the server returns.
 
-import type { Action, Facility, FacilityKind, Fish, GameEvent, Text, WorldState } from './types';
+import type { Action, Equipment, Facility, FacilityKind, Fish, GameEvent, Text, WorldState } from './types';
 import { SPECIES_BY_ID, speciesFits } from './catalog/species';
 import { ITEM_BY_ID } from './catalog/items';
 import { CHALLENGE_BY_ID, ACHIEVEMENTS } from './catalog/challenges';
 import { ENV, EXTRA_FACILITY, lvl } from './catalog/facilities';
-import { clamp, sellPrice, stepFacility, stageOf } from './sim';
+import { CHEM, clamp, equipmentStats, sellPrice, stepFacility, stageOf } from './sim';
 import { addXp, challengeStatus, levelFromXp, metricValue, unlockableSpecies } from './progression';
 
 export class GameError extends Error {
@@ -28,7 +28,26 @@ function log(s: WorldState, now: Date, type: string, text: Text, facilityId?: st
 
 export function newFacility(kind: FacilityKind, name: string): Facility {
   return { id: uid(), kind, name, level: 1, waterQuality: 90, oxygen: kind === 'pond' ? 75 : 70, temperature: kind === 'pond' ? 27 : 25,
-    waste: 5, cleanliness: 70, equipment: [], decorations: [], lastCleanedAt: null, lastWaterChangeAt: null };
+    waste: 5, cleanliness: 70, ammonia: 0, nitrite: 0, nitrate: 10, ph: CHEM.tapPh, bacteriaA: 1, bacteriaN: 1, lightHours: 8,
+    equipment: [], decorations: [], lastCleanedAt: null, lastWaterChangeAt: null };
+}
+
+const slot = (itemId: string) => ({ itemId, clog: 0, life: 100 });
+/** A facility whose filter has been running for weeks: bacteria at 80% of capacity. */
+function matured(f: Facility) { const cap = equipmentStats(f).bioCap; f.bacteriaA = cap * 0.8; f.bacteriaN = cap * 0.8; f.nitrate = 10; return f; }
+
+/** Bring saves from before the water-chemistry update up to date (Mode Lokal). Mirrors the SQL migration. */
+export function migrateState(s: WorldState): WorldState {
+  let changed = false;
+  for (const f of s.facilities) {
+    if (f.ammonia !== undefined) continue;
+    changed = true;
+    Object.assign(f, { ammonia: 0, nitrite: 0, nitrate: 10, ph: CHEM.tapPh, lightHours: 8 });
+    for (const e of f.equipment) if (ITEM_BY_ID[e.itemId]?.equip?.type === 'filter' && !e.media) e.media = [slot('media_sponge'), slot('media_ceramic')];
+    matured(f);
+  }
+  if (changed) { const e = s.inventory.find((x) => x.itemId === 'water_conditioner'); if (e) e.qty += 10; else s.inventory.push({ itemId: 'water_conditioner', qty: 10 }); }
+  return s;
 }
 
 export function newFish(speciesId: string, facilityId: string, now: Date, rnd = Math.random): Fish {
@@ -46,16 +65,17 @@ export function newFish(speciesId: string, facilityId: string, now: Date, rnd = 
 
 export function starterState(userId: string, username: string, now: Date): WorldState {
   const aq = newFacility('aquarium', 'Akuarium Utama');
-  aq.equipment = [{ id: uid(), itemId: 'filter_basic', level: 1, on: true }, { id: uid(), itemId: 'aerator_small', level: 1, on: true }];
+  aq.equipment = [{ id: uid(), itemId: 'filter_basic', level: 1, on: true, media: [slot('media_sponge'), slot('media_ceramic')] }, { id: uid(), itemId: 'aerator_small', level: 1, on: true }];
   aq.decorations = ['deco_rock', 'deco_plant'];
   const pond = newFacility('pond', 'Kolam Utama');
-  pond.equipment = [{ id: uid(), itemId: 'filter_basic', level: 1, on: true }];
+  pond.equipment = [{ id: uid(), itemId: 'filter_basic', level: 1, on: true, media: [slot('media_sponge'), slot('media_bioball')] }];
   pond.decorations = ['deco_lily'];
+  matured(aq); matured(pond);
   const s: WorldState = {
     profile: { userId, username, avatar: 'oranda', createdAt: now.toISOString() },
     coins: 300, xp: 0, facilities: [aq, pond],
     fish: [{ ...newFish('oranda', aq.id, now), name: 'Oren' }, { ...newFish('koi', pond.id, now), name: 'Kohaku' }],
-    inventory: [{ itemId: 'food_basic', qty: 20 }, { itemId: 'med_salt', qty: 1 }],
+    inventory: [{ itemId: 'food_basic', qty: 20 }, { itemId: 'med_salt', qty: 1 }, { itemId: 'water_conditioner', qty: 10 }],
     challenges: [], achievements: [],
     counters: { feed: 0, clean: 0, waterChange: 0, fishBought: 0, fishSold: 0, bestCleanliness: 0, stageUps: 0, upgrades: 0, treatments: 0 },
     dailyXp: { date: now.toISOString().slice(0, 10), bySource: {} },
@@ -86,6 +106,18 @@ function pay(s: WorldState, amount: number) {
 }
 const hoursSince = (iso: string | null, now: Date) => (iso ? (now.getTime() - new Date(iso).getTime()) / 3600000 : Infinity);
 const fishIn = (s: WorldState, facilityId: string) => s.fish.filter((f) => f.facilityId === facilityId);
+function filterById(f: Facility, id: string) {
+  const e = f.equipment.find((x) => x.id === id);
+  if (!e || ITEM_BY_ID[e.itemId]?.equip?.type !== 'filter') throw new GameError('invalid');
+  return e;
+}
+/** Bacteria living on one media piece die (fraction 0..1) when it is removed or rinsed in tap water. */
+function loseBacteria(f: Facility, e: Equipment, slotIdx: number, fraction: number) {
+  const m = (e.media ?? [])[slotIdx]; const sf = ITEM_BY_ID[m?.itemId]?.media?.surface ?? 0;
+  if (!e.on || sf <= 0) return;
+  const share = Math.min(1, sf / equipmentStats(f).bioCap) * fraction;
+  f.bacteriaA *= 1 - share; f.bacteriaN *= 1 - share;
+}
 
 // ---------- simulation over time ----------
 export function simulateWorld(s: WorldState, now: Date, rng: () => number = Math.random) {
@@ -205,16 +237,76 @@ export function applyAction(s0: WorldState, a: Action, now: Date, rnd: () => num
       if (![10, 25, 50].includes(p)) throw new GameError('invalid');
       const h = hoursSince(f.lastWaterChangeAt, now);
       if (h < ENV.waterChangeCooldownH) throw new GameError('cooldown', { minutes: Math.ceil((ENV.waterChangeCooldownH - h) * 60) });
+      const useCond = a.conditioner !== false;
+      if (useCond && inv(s, 'water_conditioner') < 1) throw new GameError('item_missing', { item: 'water_conditioner' });
       const V = lvl(f.kind, f.level).volumeL;
       pay(s, Math.ceil(V * (p / 100) * ENV.waterChangeCostPerL));
-      const shock = Math.abs(ENV.tapTemp - f.temperature) * (p / 100);
-      f.waste = f.waste * (1 - p / 100);
-      f.waterQuality = clamp(f.waterQuality + (100 - f.waterQuality) * (p / 100) * 0.6, 0, 100);
-      f.temperature = f.temperature + (ENV.tapTemp - f.temperature) * (p / 100);
+      if (useCond) invTake(s, 'water_conditioner');
+      const k = p / 100;
+      const shock = Math.abs(ENV.tapTemp - f.temperature) * k;
+      f.waste = f.waste * (1 - k);
+      f.ammonia *= 1 - k; f.nitrite *= 1 - k; f.nitrate *= 1 - k;
+      f.ph = f.ph + (CHEM.tapPh - f.ph) * k;
+      f.waterQuality = clamp(f.waterQuality + (100 - f.waterQuality) * k * 0.6, 0, 100);
+      f.temperature = f.temperature + (ENV.tapTemp - f.temperature) * k;
       f.cleanliness = clamp(f.cleanliness + p * 0.2, 0, 100);
       f.lastWaterChangeAt = now.toISOString();
-      if (shock > 1.5) for (const x of fishIn(s, f.id)) x.stress = clamp(x.stress + 15, 0, 100);
+      const fishHere = fishIn(s, f.id);
+      if (shock > 1.5) for (const x of fishHere) x.stress = clamp(x.stress + 15, 0, 100);
+      if (!useCond) {
+        f.bacteriaA *= 1 - 0.6 * k; f.bacteriaN *= 1 - 0.6 * k;
+        for (const x of fishHere) x.stress = clamp(x.stress + 10 * (p / 25), 0, 100);
+        message = t('Air keran tanpa penetral: klorin membunuh sebagian bakteri baik dan ikan stres.', 'Untreated tap water: chlorine killed some good bacteria and stressed the fish.');
+      }
       s.counters.waterChange++; s.counters.bestCleanliness = Math.max(s.counters.bestCleanliness, f.cleanliness); addXp(s, 'water_change', now);
+      break;
+    }
+    case 'addMedia': {
+      const f = fac(s, a.facilityId); const e = filterById(f, a.equipmentId); const it = ITEM_BY_ID[a.itemId];
+      if (!it?.media) throw new GameError('invalid');
+      const media = (e.media ??= []);
+      if (media.length >= (ITEM_BY_ID[e.itemId].equip!.slots ?? 2)) throw new GameError('no_slot');
+      invTake(s, it.id); media.push({ itemId: it.id, clog: 0, life: 100 });
+      break;
+    }
+    case 'removeMedia': {
+      const f = fac(s, a.facilityId); const e = filterById(f, a.equipmentId); const media = e.media ?? [];
+      const m = media[a.slot]; if (!m) throw new GameError('invalid');
+      loseBacteria(f, e, a.slot, 1);
+      media.splice(a.slot, 1);
+      if (ITEM_BY_ID[m.itemId]?.media?.durable) invAdd(s, m.itemId, 1);
+      break;
+    }
+    case 'rinseMedia': {
+      const f = fac(s, a.facilityId); const e = filterById(f, a.equipmentId); const m = (e.media ?? [])[a.slot];
+      if (!m || (a.water !== 'tank' && a.water !== 'tap')) throw new GameError('invalid');
+      if (!ITEM_BY_ID[m.itemId]?.media?.durable) throw new GameError('not_rinsable');
+      loseBacteria(f, e, a.slot, a.water === 'tap' ? 0.9 : 0.1);
+      m.clog = a.water === 'tap' ? 0 : m.clog * 0.15;
+      message = a.water === 'tap'
+        ? t('Media bersih total, tapi klorin air keran membunuh bakteri di dalamnya.', 'Media fully clean, but tap chlorine killed the bacteria living in it.')
+        : t('Media dibilas dengan air akuarium. Bakteri tetap aman.', 'Media rinsed in tank water. Bacteria stay safe.');
+      break;
+    }
+    case 'setThermostat': {
+      const f = fac(s, a.facilityId); const e = f.equipment.find((x) => x.id === a.equipmentId); const eq = e && ITEM_BY_ID[e.itemId]?.equip;
+      if (!e || eq?.type !== 'heater' || !Number.isFinite(a.value)) throw new GameError('invalid');
+      e.setting = clamp(Math.round(a.value * 2) / 2, eq.min ?? 16, eq.max ?? 32);
+      break;
+    }
+    case 'setLight': {
+      const f = fac(s, a.facilityId);
+      if (f.kind !== 'aquarium' || !Number.isFinite(a.hours)) throw new GameError('invalid');
+      f.lightHours = clamp(Math.round(a.hours), 0, 14);
+      break;
+    }
+    case 'useWater': {
+      const f = fac(s, a.facilityId); const it = ITEM_BY_ID[a.itemId];
+      if (!it?.water?.bacteria) throw new GameError('invalid');
+      invTake(s, it.id);
+      const cap = equipmentStats(f).bioCap;
+      f.bacteriaA = Math.min(cap, f.bacteriaA + cap * it.water.bacteria); f.bacteriaN = Math.min(cap, f.bacteriaN + cap * it.water.bacteria);
+      message = t('Bakteri baik ditambahkan', 'Good bacteria added');
       break;
     }
     case 'install': {
@@ -223,11 +315,12 @@ export function applyAction(s0: WorldState, a: Action, now: Date, rnd: () => num
       if (it.for && it.for !== 'both' && it.for !== f.kind) throw new GameError('wrong_habitat');
       if (f.equipment.length >= lvl(f.kind, f.level).equipSlots) throw new GameError('no_slot');
       if (it.equip.type === 'heater' && f.equipment.some((e) => ITEM_BY_ID[e.itemId]?.equip?.type === 'heater')) throw new GameError('one_heater');
-      invTake(s, it.id); f.equipment.push({ id: uid(), itemId: it.id, level: 1, on: true });
+      invTake(s, it.id); f.equipment.push({ id: uid(), itemId: it.id, level: 1, on: true, ...(it.equip.type === 'filter' ? { media: [] } : {}) });
       break;
     }
     case 'uninstall': {
       const f = fac(s, a.facilityId); const e = f.equipment.find((x) => x.id === a.equipmentId); if (!e) throw new GameError('invalid');
+      for (let i = (e.media ?? []).length - 1; i >= 0; i--) { const m = e.media![i]; loseBacteria(f, e, i, 1); if (ITEM_BY_ID[m.itemId]?.media?.durable) invAdd(s, m.itemId, 1); }
       f.equipment = f.equipment.filter((x) => x.id !== e.id); invAdd(s, e.itemId, 1); break;
     }
     case 'toggleEquipment': {

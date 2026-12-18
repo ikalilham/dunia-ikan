@@ -44,6 +44,8 @@ export interface Species {
   spaceLitresPerCm: number; // litres needed per cm of length
   unlockLevel: number;
   unlockChallenge?: string;
+  phMin: number;            // comfortable pH range
+  phMax: number;
   model: { shape: BodyShape; tail: TailShape; colors: string[]; glb?: string };
   swim: SwimStyle;
 }
@@ -75,11 +77,20 @@ export interface Fish {
   parentB?: string | null;
 }
 
+/** One piece of filter media sitting in a filter slot. */
+export interface MediaSlot {
+  itemId: string;
+  clog: number;       // 0 clean .. 100 fully clogged (mechanical dirt)
+  life: number;       // 100 fresh .. 0 exhausted (carbon, zeolite, peat)
+}
+
 export interface Equipment {
   id: string;
   itemId: string;
   level: number;      // 1..3
   on: boolean;
+  setting?: number | null;   // thermostat target °C for heater/chiller
+  media?: MediaSlot[];       // filters only
 }
 
 export interface Facility {
@@ -92,6 +103,14 @@ export interface Facility {
   temperature: number;    // °C
   waste: number;          // 0..100
   cleanliness: number;    // 0..100 (algae / visible dirt)
+  // water chemistry (nitrogen cycle)
+  ammonia: number;        // ppm total ammonia (NH3/NH4+)
+  nitrite: number;        // ppm NO2-
+  nitrate: number;        // ppm NO3-
+  ph: number;
+  bacteriaA: number;      // ammonia-eating bacteria colony (surface units, ≤ bio capacity)
+  bacteriaN: number;      // nitrite-eating bacteria colony
+  lightHours: number;     // aquarium light per day (0..14); ponds use daylight
   equipment: Equipment[];
   decorations: string[];  // item ids
   lastCleanedAt: string | null;
@@ -145,7 +164,7 @@ export interface WorldState {
   version: number;       // optimistic concurrency / change counter
 }
 
-export type ItemCategory = 'food' | 'equipment' | 'decoration' | 'treatment' | 'special';
+export type ItemCategory = 'food' | 'equipment' | 'media' | 'decoration' | 'treatment' | 'water' | 'special';
 
 export interface ItemDef {
   id: string;
@@ -161,7 +180,11 @@ export interface ItemDef {
   // food
   food?: { nutrition: number; target: 'ornamental' | 'predator' | 'all'; efficiency: number; waste: number; growth?: number; color?: number; happiness?: number; stress?: number };
   // equipment
-  equip?: { type: 'filter' | 'aerator' | 'heater' | 'light'; power: number };
+  equip?: { type: 'filter' | 'aerator' | 'heater' | 'light'; power: number; slots?: number; mode?: 'heat' | 'cool'; min?: number; max?: number };
+  // filter media
+  media?: { surface: number; mech: number; clogRate: number; durable: boolean; kind: 'mech' | 'bio' | 'carbon' | 'zeolite' | 'buffer' | 'acid'; lifeHours?: number; phTarget?: number };
+  // water additives used on a whole facility
+  water?: { bacteria?: number; conditioner?: boolean };
   // decoration
   decor?: { happiness: number; oxygen?: number; model: string };
   // treatment
@@ -197,7 +220,13 @@ export type Action =
   | { type: 'sellItem'; itemId: string; qty: number }
   | { type: 'feed'; facilityId: string; itemId: string }
   | { type: 'clean'; facilityId: string }
-  | { type: 'waterChange'; facilityId: string; percent: 10 | 25 | 50 }
+  | { type: 'waterChange'; facilityId: string; percent: 10 | 25 | 50; conditioner?: boolean }
+  | { type: 'addMedia'; facilityId: string; equipmentId: string; itemId: string }
+  | { type: 'removeMedia'; facilityId: string; equipmentId: string; slot: number }
+  | { type: 'rinseMedia'; facilityId: string; equipmentId: string; slot: number; water: 'tank' | 'tap' }
+  | { type: 'setThermostat'; facilityId: string; equipmentId: string; value: number }
+  | { type: 'setLight'; facilityId: string; hours: number }
+  | { type: 'useWater'; facilityId: string; itemId: string }
   | { type: 'install'; facilityId: string; itemId: string }
   | { type: 'uninstall'; facilityId: string; equipmentId: string }
   | { type: 'toggleEquipment'; facilityId: string; equipmentId: string }

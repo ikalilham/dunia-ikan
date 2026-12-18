@@ -63,7 +63,7 @@ const ERR: Record<string, [string, string]> = {
   network: ['Koneksi terputus. Mencoba lagi…', 'Connection lost. Retrying…'], not_authenticated: ['Sesi berakhir, silakan masuk lagi', 'Session ended, please log in again'],
   invalid: ['Permintaan tidak valid', 'Invalid request'], fish_not_found: ['Ikan tidak ditemukan', 'Fish not found'], facility_not_found: ['Fasilitas tidak ditemukan', 'Facility not found'],
   local_no_account: ['Mode Lokal tidak memakai akun', 'Local Mode has no account'], auth: ['{detail}', '{detail}'], server: ['Kesalahan server: {detail}', 'Server error: {detail}'],
-  no_save: ['Data belum ada', 'No save found']
+  no_save: ['Data belum ada', 'No save found'], not_rinsable: ['Media ini tidak bisa dibilas, ganti yang baru', 'This media cannot be rinsed; replace it']
 };
 export function errText(lang: Lang, code: string, params: Record<string, string | number> = {}) {
   const e = ERR[code] ?? [code, code];

@@ -138,3 +138,74 @@ describe('challenges', () => {
   });
   it('pond starts usable', () => { const s = fresh(); expect(pond(s).equipment.length).toBe(1); });
 });
+
+describe('water chemistry and filter media', () => {
+  const run = (s: WorldState, hours: number) => { s.lastSimAt = T0.toISOString(); simulateWorld(s, at(hours), noRng); return s; };
+  it('starter tanks are already cycled: no ammonia or nitrite build-up', () => {
+    const s = run(fresh(), 24);
+    expect(aq(s).ammonia).toBeLessThan(0.05);
+    expect(aq(s).nitrite).toBeLessThan(0.05);
+    expect(aq(s).nitrate).toBeGreaterThan(10);
+  });
+  it('a filter without bacteria shows the ammonia then nitrite spike of a new tank', () => {
+    const s = fresh(); const f = aq(s);
+    f.bacteriaA = 1; f.bacteriaN = 1;
+    let peakNh = 0, peakNo2 = 0, tNh = 0, tNo2 = 0;
+    for (let h = 1; h <= 24 * 12; h++) {
+      s.lastSimAt = at(h - 1).toISOString(); simulateWorld(s, at(h), noRng);
+      for (const x of s.fish) x.hunger = 30;
+      if (f.ammonia > peakNh) { peakNh = f.ammonia; tNh = h; }
+      if (f.nitrite > peakNo2) { peakNo2 = f.nitrite; tNo2 = h; }
+    }
+    expect(peakNh).toBeGreaterThan(0.1);
+    expect(peakNo2).toBeGreaterThan(0.1);
+    expect(tNo2).toBeGreaterThan(tNh);              // nitrite peaks after ammonia
+    expect(f.ammonia).toBeLessThan(0.05);            // cycle finished
+    expect(f.nitrite).toBeLessThan(0.05);
+  });
+  it('water change without conditioner kills bacteria; with conditioner it uses one dose', () => {
+    let s = fresh(); const b0 = aq(s).bacteriaA; const cond = s.inventory.find((i) => i.itemId === 'water_conditioner')!.qty;
+    const a = applyAction(s, { type: 'waterChange', facilityId: aq(s).id, percent: 50 }, T0, noRng).state;
+    expect(aq(a).bacteriaA).toBeCloseTo(b0, 0);
+    expect(a.inventory.find((i) => i.itemId === 'water_conditioner')!.qty).toBe(cond - 1);
+    s = applyAction(s, { type: 'waterChange', facilityId: aq(s).id, percent: 50, conditioner: false }, T0, noRng).state;
+    expect(aq(s).bacteriaA).toBeLessThan(b0 * 0.75);
+  });
+  it('rinsing media in tank water keeps bacteria, tap water kills them; wool cannot be rinsed', () => {
+    const s = fresh(); const f = aq(s); const filter = f.equipment[0]; filter.media![0].clog = 80;
+    const tank = applyAction(s, { type: 'rinseMedia', facilityId: f.id, equipmentId: filter.id, slot: 0, water: 'tank' }, T0, noRng).state;
+    const tap = applyAction(s, { type: 'rinseMedia', facilityId: f.id, equipmentId: filter.id, slot: 1, water: 'tap' }, T0, noRng).state;
+    expect(aq(tank).equipment[0].media![0].clog).toBeLessThan(15);
+    expect(aq(tank).bacteriaA).toBeGreaterThan(aq(tap).bacteriaA);
+    s.inventory.push({ itemId: 'media_wool', qty: 1 });
+    expect(() => applyAction(s, { type: 'addMedia', facilityId: f.id, equipmentId: filter.id, itemId: 'media_wool' }, T0)).toThrow('no_slot');
+    const s2 = applyAction(s, { type: 'removeMedia', facilityId: f.id, equipmentId: filter.id, slot: 0 }, T0, noRng).state;
+    expect(s2.inventory.find((i) => i.itemId === 'media_sponge')?.qty).toBe(1);   // durable media comes back
+    const s3 = applyAction(s2, { type: 'addMedia', facilityId: f.id, equipmentId: filter.id, itemId: 'media_wool' }, T0, noRng).state;
+    expect(() => applyAction(s3, { type: 'rinseMedia', facilityId: f.id, equipmentId: filter.id, slot: 1, water: 'tank' }, T0)).toThrow('not_rinsable');
+  });
+  it('clogged media slows the filter and lets waste build up', () => {
+    const clean = fresh(); const dirty = fresh();
+    for (const m of aq(dirty).equipment[0].media!) m.clog = 100;
+    run(clean, 24); run(dirty, 24);
+    expect(aq(dirty).waste).toBeGreaterThan(aq(clean).waste);
+  });
+  it('thermostat and light settings are validated and clamped', () => {
+    let s = fresh(); s.inventory.push({ itemId: 'heater', qty: 1 }); aq(s).level = 2;
+    s = applyAction(s, { type: 'install', facilityId: aq(s).id, itemId: 'heater' }, T0, noRng).state;
+    const h = aq(s).equipment.find((e) => e.itemId === 'heater')!;
+    s = applyAction(s, { type: 'setThermostat', facilityId: aq(s).id, equipmentId: h.id, value: 99 }, T0, noRng).state;
+    expect(aq(s).equipment.find((e) => e.id === h.id)!.setting).toBe(32);
+    s = applyAction(s, { type: 'setLight', facilityId: aq(s).id, hours: 30 }, T0, noRng).state;
+    expect(aq(s).lightHours).toBe(14);
+    expect(() => applyAction(s, { type: 'setLight', facilityId: pond(s).id, hours: 5 }, T0)).toThrow('invalid');
+  });
+  it('coral raises pH, peat lowers it', () => {
+    const a = fresh(); const b = fresh();
+    aq(a).equipment[0].media!.push({ itemId: 'media_coral', clog: 0, life: 100 });
+    aq(b).equipment[0].media!.push({ itemId: 'media_peat', clog: 0, life: 100 });
+    run(a, 24); run(b, 24);
+    expect(aq(a).ph).toBeGreaterThan(7.5);
+    expect(aq(b).ph).toBeLessThan(7.1);
+  });
+});

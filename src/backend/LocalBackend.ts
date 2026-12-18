@@ -1,5 +1,5 @@
 import type { Action, WorldState } from '../core/types';
-import { applyAction, GameError, simulateWorld, starterState } from '../core/rules';
+import { applyAction, GameError, migrateState, simulateWorld, starterState } from '../core/rules';
 import { BackendError, type AuthUser, type GameBackend } from './GameBackend';
 
 const KEY = 'dunia-ikan-local-v1';
@@ -35,7 +35,7 @@ export class LocalBackend implements GameBackend {
 
   private read(): WorldState | null {
     if (this.state) return this.state;
-    try { const raw = this.storage?.getItem(KEY); this.state = raw ? JSON.parse(raw) : null; } catch { this.state = null; }
+    try { const raw = this.storage?.getItem(KEY); this.state = raw ? migrateState(JSON.parse(raw)) : null; } catch { this.state = null; }
     return this.state;
   }
   private write(s: WorldState) { this.state = s; try { this.storage?.setItem(KEY, JSON.stringify(s)); } catch { /* quota */ } }

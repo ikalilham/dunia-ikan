@@ -3,7 +3,7 @@ import { ITEM_BY_ID } from '../../core/catalog/items';
 import { Coin, ConfirmButton, Empty, Pill, Rarity, useT } from '../components/common';
 import type { ItemCategory } from '../../core/types';
 
-const HINT: Record<ItemCategory, 'feed' | 'install' | 'place' | 'treat' | 'use'> = { food: 'feed', equipment: 'install', decoration: 'place', treatment: 'treat', special: 'use' };
+const HINT: Record<ItemCategory, 'feed' | 'install' | 'place' | 'treat' | 'use'> = { food: 'feed', equipment: 'install', media: 'install', decoration: 'place', treatment: 'treat', water: 'use', special: 'use' };
 
 export function InventoryScreen() {
   const { t, x } = useT();
