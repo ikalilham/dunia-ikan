@@ -7,10 +7,49 @@ import type { QualityPreset } from '../quality';
 import { FishSchool } from '../fish/FishSchool';
 import type { Tank } from '../fish/agent';
 import { AirStone, Bubbles, Caustics, DecorModel, FilterBox, Heater, Murk, Rock, hash, rng, waterLook } from './props';
+import type { Row } from '../layout';
+import { useGame } from '../../state/gameStore';
+import { LabelAnchor } from './Expansion';
 
 export function aquariumTank(f: Facility): Tank { const [w, h, d] = lvl('aquarium', f.level).dims; return { w, h: h * 0.92, d }; }
 
-export function AquariumScene({ facility, fish, q }: { facility: Facility; fish: Fish[]; q: QualityPreset }) {
+/** The room with every aquarium the player owns standing side by side, plus an empty cabinet where the next one can go. */
+export function AquariumScene({ facilities, focusId, fish, q, row }: { facilities: Facility[]; focusId: string; fish: Fish[]; q: QualityPreset; row: Row }) {
+  const setFacility = useGame((s) => s.setFacility);
+  const span = row.maxX - row.minX, mid = (row.maxX + row.minX) / 2;
+  return (
+    <group>
+      {/* room */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[mid, -0.8, 0]} receiveShadow><planeGeometry args={[span + 12, 12]} /><meshStandardMaterial color="#b88c63" roughness={0.85} /></mesh>
+      <mesh position={[mid, 0.7, -row.maxD / 2 - 0.6]} receiveShadow><planeGeometry args={[span + 12, 3.2]} /><meshStandardMaterial color="#e9e1d3" roughness={1} /></mesh>
+      {row.slots.map((slot) => {
+        const f = facilities.find((x) => x.id === slot.id); if (!f) return null;
+        const focused = f.id === focusId;
+        return (
+          <group key={f.id} position={[slot.x, 0, 0]} onClick={focused ? undefined : (e) => { e.stopPropagation(); setFacility('aquarium', f.id); }}>
+            <AquariumUnit facility={f} fish={fish.filter((p) => p.facilityId === f.id)} q={q} focused={focused} />
+            <LabelAnchor id={`unit:${f.id}`} y={slot.H + 0.12} />
+          </group>
+        );
+      })}
+      {row.ghost && <group position={[row.ghost.x, 0, 0]}><EmptyCabinet W={row.ghost.W} H={row.ghost.H} D={row.ghost.D} /></group>}
+    </group>
+  );
+}
+
+/** Where the next aquarium goes: an empty cabinet with a dashed outline of the tank and a sign. */
+function EmptyCabinet({ W, H, D }: { W: number; H: number; D: number }) {
+  return (
+    <group>
+      <mesh position={[0, -0.41, 0]} castShadow receiveShadow><boxGeometry args={[W + 0.1, 0.78, D + 0.1]} /><meshStandardMaterial color="#4a3426" roughness={0.6} /></mesh>
+      <mesh position={[0, H / 2, 0]}><boxGeometry args={[W, H, D]} /><meshStandardMaterial color="#cfe9f2" transparent opacity={0.08} depthWrite={false} /></mesh>
+      <lineSegments position={[0, H / 2, 0]} ref={(l: THREE.LineSegments | null) => { l?.computeLineDistances(); }}><edgesGeometry args={[new THREE.BoxGeometry(W, H, D)]} /><lineDashedMaterial color="#ffffff" dashSize={0.04} gapSize={0.03} transparent opacity={0.7} /></lineSegments>
+      <LabelAnchor id="ghost" y={H * 0.55} />
+    </group>
+  );
+}
+
+function AquariumUnit({ facility, fish, q, focused }: { facility: Facility; fish: Fish[]; q: QualityPreset; focused: boolean }) {
   const [W, H, D] = lvl('aquarium', facility.level).dims;
   const tank = useMemo(() => aquariumTank(facility), [facility.level]); // eslint-disable-line react-hooks/exhaustive-deps
   const look = waterLook(facility.waterQuality, facility.cleanliness);
@@ -37,9 +76,6 @@ export function AquariumScene({ facility, fish, q }: { facility: Facility; fish:
 
   return (
     <group>
-      {/* room */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.8, 0]} receiveShadow><planeGeometry args={[12, 12]} /><meshStandardMaterial color="#b88c63" roughness={0.85} /></mesh>
-      <mesh position={[0, 0.7, -D / 2 - 0.6]} receiveShadow><planeGeometry args={[12, 3.2]} /><meshStandardMaterial color="#e9e1d3" roughness={1} /></mesh>
       {/* cabinet */}
       <mesh position={[0, -0.41, 0]} castShadow receiveShadow><boxGeometry args={[W + 0.1, 0.78, D + 0.1]} /><meshStandardMaterial color="#4a3426" roughness={0.6} /></mesh>
       <mesh position={[0, -0.41, D / 2 + 0.051]}><planeGeometry args={[W, 0.68]} /><meshStandardMaterial color="#5c4130" roughness={0.5} /></mesh>
@@ -75,7 +111,7 @@ export function AquariumScene({ facility, fish, q }: { facility: Facility; fish:
       <Murk w={W} h={tank.h} d={D} amount={Math.min(1, facility.waste / 100 + (100 - facility.cleanliness) / 200)} />
 
       {/* fish */}
-      <FishSchool facilityId={facility.id} tank={tank} fish={fish} detail={q.fishDetail} />
+      <FishSchool facilityId={facility.id} tank={tank} fish={fish} detail={focused ? q.fishDetail : Math.min(16, q.fishDetail)} interactive={focused} />
 
       {/* water volume and surface */}
       <mesh position={[0, tank.h / 2, 0]} renderOrder={2}>
@@ -91,7 +127,7 @@ export function AquariumScene({ facility, fish, q }: { facility: Facility; fish:
       {/* rim and lid light */}
       <mesh position={[0, H + 0.01, 0]}><boxGeometry args={[W + 0.02, 0.02, D + 0.02]} /><meshStandardMaterial color="#1d1d1f" transparent opacity={0.9} /></mesh>
       <mesh position={[0, H + 0.025, 0]}><boxGeometry args={[W * 0.9, 0.012, D * 0.4]} /><meshStandardMaterial color="#222" emissive="#bfe8ff" emissiveIntensity={0.25 * Math.min(1.5, facility.lightHours / 8)} /></mesh>
-      {facility.lightHours > 0 && <pointLight position={[0, H - 0.02, 0]} intensity={0.6 * Math.min(1.5, facility.lightHours / 8)} distance={H * 3} color="#d9f2ff" />}
+      {focused && facility.lightHours > 0 && <pointLight position={[0, H - 0.02, 0]} intensity={0.6 * Math.min(1.5, facility.lightHours / 8)} distance={H * 3} color="#d9f2ff" />}
     </group>
   );
 }

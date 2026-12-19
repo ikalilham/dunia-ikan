@@ -260,3 +260,14 @@ label.check { display: flex; align-items: center; gap: .5em; color: var(--text);
 .fac-card.add.pond { background: linear-gradient(160deg, #1d4a36, #10302a); }
 .fac-card.add .btn { justify-self: start; }
 .btn.small.add-fac { padding: .15rem .5rem; font-size: .8rem; min-height: 0; }
+
+/* labels in the 3D scene (side-by-side aquariums / ponds) */
+.hud-top, .dock { z-index: 2; }
+.unit-label { background: rgba(8,28,36,.82); color: var(--text, #fff); border: 1px solid var(--line); border-radius: 999px; padding: .2rem .65rem; font-size: .8rem; white-space: nowrap; cursor: pointer; }
+.unit-label:hover { background: rgba(20,60,74,.95); }
+.ghost-label { display: grid; justify-items: center; gap: .3rem; background: rgba(8,28,36,.78); border: 1px dashed rgba(255,255,255,.5); border-radius: 12px; padding: .4rem .6rem; font-size: .78rem; white-space: nowrap; color: #fff; }
+.label-layer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+.label-pin { position: absolute; left: 0; top: 0; pointer-events: auto; will-change: transform; }
+.label-pin[data-edge="left"] .unit-label::before, .label-pin[data-edge="left"] .ghost-label::before { content: "◀ "; }
+.label-pin[data-edge="right"] .unit-label::after { content: " ▶"; }
+.label-pin[data-edge="right"] .ghost-label { border-style: solid; }

@@ -8,7 +8,7 @@ Tanggal: 19 Desember 2026. Semua hasil di bawah dari menjalankan perintah sunggu
 | Unit test aturan game | `npm test` | **26/26 lulus** |
 | Database (PostgreSQL 16 lokal, 9 migrasi) | `npm run test:db` | **semua lulus** (gameplay + kimia air + tambah fasilitas) |
 | Kesetaraan SQL vs TypeScript (12 jam simulasi) | bagian dari `test:db` | selisih maks ~2e-13 (batas 1e-6), termasuk amonia, nitrit, nitrat, pH, bakteri, dan kondisi media filter |
-| Browser end-to-end (Chrome, WebGL SwiftShader), desktop 1280×800 + HP 390×844 | `npm run test:e2e` | **39/39 cek lulus**, tanpa error halaman |
+| Browser end-to-end (Chrome, WebGL SwiftShader), desktop 1280×800 + HP 390×844 | `npm run test:e2e` | **49/49 cek lulus**, tanpa error halaman |
 
 ## Yang dicek tes tambah fasilitas (`supabase/tests/test_facilities.sql`)
 
@@ -47,7 +47,7 @@ Tanggal: 19 Desember 2026. Semua hasil di bawah dari menjalankan perintah sunggu
 
 ## Yang dicek tes browser (`scripts/e2e.mjs`, Mode Lokal)
 
-Masuk Mode Lokal (300 koin) → scene akuarium 3D tampil → beri makan (porsi 20→19) → bersihkan (tombol masuk cooldown) → ganti air 10% memakai 1 penetral klorin → strip tes air tampil → tab Filter menampilkan 2 media dan bilas berhasil → pilih ikan, panel inspeksi muncul, reset kamera → scene kolam 3D tampil → beli Fantail ke akuarium (−50 koin) → spesies terkunci tidak punya tombol beli → tantangan "punya 3 ikan" bisa diklaim, koin bertambah, tidak bisa diklaim ulang → Koleksi/Inventaris/Profil/Pengaturan terbuka → muat ulang halaman, progres tetap → kartu "Tambah akuarium" terkunci di level 1, lalu setelah naik level dan punya koin, beli akuarium ke-2 (600 koin) dan langsung terbuka → kualitas Rendah tetap merender. Dijalankan di ukuran desktop dan HP.
+Masuk Mode Lokal (300 koin) → scene akuarium 3D tampil → beri makan (porsi 20→19) → bersihkan (tombol masuk cooldown) → ganti air 10% memakai 1 penetral klorin → strip tes air tampil → tab Filter menampilkan 2 media dan bilas berhasil → pilih ikan, panel inspeksi muncul, reset kamera → scene kolam 3D tampil → beli Fantail ke akuarium (−50 koin) → spesies terkunci tidak punya tombol beli → tantangan "punya 3 ikan" bisa diklaim, koin bertambah, tidak bisa diklaim ulang → Koleksi/Inventaris/Profil/Pengaturan terbuka → muat ulang halaman, progres tetap → kartu "Tambah akuarium" terkunci di level 1, lalu setelah naik level dan punya koin, beli akuarium ke-2 (600 koin) dan langsung terbuka → akuarium lama berlabel di sebelahnya, lahan akuarium berikutnya tampil, mengetuk label tetangga memindahkan ke sana → gali kolam ke-2 dari lahan berpatok di taman, kolam lama tampil di sebelahnya → kualitas Rendah tetap merender. Dijalankan di ukuran desktop dan HP.
 
 Screenshot ada di `docs/screenshots/`.
 

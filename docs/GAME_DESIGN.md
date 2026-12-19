@@ -94,6 +94,8 @@ Pemain bisa memiliki sampai **5 akuarium** dan **4 kolam**. Tombol "Tambah akuar
 | 4 | 3.500 / 10 | 8.000 / 13 |
 | 5 | 7.000 / 14 | – |
 
+**Ekspansi ke samping:** semua akuarium berdiri berjajar di satu ruangan (masing-masing di atas kabinetnya), dan semua kolam digali berjajar di satu taman. Di ujung barisan ada lahan kosong untuk tempat berikutnya: kabinet kosong dengan garis kaca putus-putus (akuarium) atau tanah berpatok dan bertali (kolam), dengan papan "Lahan akuarium/kolam baru" berisi tombol beli atau level yang dibutuhkan. Tetangga diberi label nama; label yang keluar layar menempel di tepi dengan panah, dan mengetuknya memindahkan kamera ke sana.
+
 Fasilitas baru mulai di level 1, sudah berisi **filter dasar dengan spons + ring keramik**, tetapi airnya baru: bakteri baik belum tumbuh, jadi siklus nitrogen harus berjalan dulu (mulai dengan sedikit ikan, atau pakai bakteri botolan). Harga, level, dan batas jumlah diperiksa di server (`di_apply` di migrasi 0009).
 
 ## Level & XP

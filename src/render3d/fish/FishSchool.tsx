@@ -12,7 +12,7 @@ import { sfx } from '../../audio/sound';
 interface Entry { rig: FishRig; agent: FishAgent }
 export const fishPositions = new Map<string, THREE.Vector3>(); // read by the camera rig for "inspect"
 
-export function FishSchool({ facilityId, tank, fish, detail }: { facilityId: string; tank: Tank; fish: Fish[]; detail: number }) {
+export function FishSchool({ facilityId, tank, fish, detail, interactive = true }: { facilityId: string; tank: Tank; fish: Fish[]; detail: number; interactive?: boolean }) {
   const group = useRef<THREE.Group>(null!);
   const entries = useRef(new Map<string, Entry>());
   const food = useRef<FoodBit[]>([]);
@@ -89,7 +89,7 @@ export function FishSchool({ facilityId, tank, fish, detail }: { facilityId: str
       e.rig.pecs.forEach((p, i) => (p.rotation.y = Math.sin(a.phase * 1.7 + i * Math.PI) * 0.4));
       const sel = a.fish.id === selected;
       e.rig.bodyMat.emissive.setRGB(sel ? 0.25 + 0.15 * Math.sin(state.clock.elapsedTime * 5) : 0, sel ? 0.2 : 0, sel ? 0.05 : 0);
-      fishPositions.set(a.fish.id, a.pos);
+      if (interactive) fishPositions.set(a.fish.id, a.pos);
     }
     // food instances
     const m = foodMesh.current; if (!m) return;
@@ -110,7 +110,8 @@ export function FishSchool({ facilityId, tank, fish, detail }: { facilityId: str
 
   return (
     <group>
-      <group ref={group} onClick={onClick} onPointerOver={() => (document.body.style.cursor = 'pointer')} onPointerOut={() => (document.body.style.cursor = '')} />
+      <group ref={group} onClick={interactive ? onClick : undefined}
+        onPointerOver={interactive ? () => (document.body.style.cursor = 'pointer') : undefined} onPointerOut={interactive ? () => (document.body.style.cursor = '') : undefined} />
       <instancedMesh ref={foodMesh} args={[undefined, undefined, 200]} frustumCulled={false}>
         <sphereGeometry args={[0.004, 6, 4]} />
         <meshStandardMaterial roughness={0.8} />

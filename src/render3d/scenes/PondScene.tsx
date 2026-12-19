@@ -9,26 +9,89 @@ import type { QualityPreset } from '../quality';
 import { FishSchool } from '../fish/FishSchool';
 import type { Tank } from '../fish/agent';
 import { AirStone, Bubbles, Caustics, FilterBox, Lantern, LilyPads, Murk, Plant, Rock, Waterfall, hash, rng, waterLook } from './props';
+import type { Row, Slot } from '../layout';
+import { useGame } from '../../state/gameStore';
+import { LabelAnchor } from './Expansion';
 
 export function pondTank(f: Facility): Tank { const [w, h, d] = lvl('pond', f.level).dims; return { w, h: h * 0.88, d }; }
 
-function roundedRect(w: number, d: number, r: number) {
-  const s = new THREE.Path(); const x = -w / 2, y = -d / 2;
+function roundedRect(w: number, d: number, r: number, cx = 0, s: THREE.Path = new THREE.Path()) {
+  const x = cx - w / 2, y = -d / 2;
   s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + d - r); s.quadraticCurveTo(x + w, y + d, x + w - r, y + d);
   s.lineTo(x + r, y + d); s.quadraticCurveTo(x, y + d, x, y + d - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s;
 }
 
-export function PondScene({ facility, fish, q }: { facility: Facility; fish: Fish[]; q: QualityPreset }) {
+/** True when a garden point (x, z) falls on a pond or the expansion plot (with a margin). */
+const onPond = (slots: Slot[], x: number, z: number, m: number) => slots.some((p) => Math.abs(x - p.x) < p.W / 2 + m && Math.abs(z) < p.D / 2 + m);
+
+/**
+ * The garden with every pond the player owns dug side by side, plus a staked-out plot where the next one can go.
+ * Ponds can have different depths, so each one is lowered until its rim sits on the common lawn height G.
+ */
+export function PondScene({ facilities, focusId, fish, q, row }: { facilities: Facility[]; focusId: string; fish: Fish[]; q: QualityPreset; row: Row }) {
+  const setFacility = useGame((s) => s.setFacility);
+  const G = row.maxH;
+  const all = row.ghost ? [...row.slots, row.ghost] : row.slots;
+  const key = row.slots.map((p) => `${p.x}:${p.W}:${p.D}`).join('|');
+
+  const ground = useMemo(() => {
+    const x0 = row.minX - 15, x1 = row.maxX + 15;
+    const shape = new THREE.Shape(); shape.moveTo(x0, -15); shape.lineTo(x1, -15); shape.lineTo(x1, 15); shape.lineTo(x0, 15); shape.lineTo(x0, -15);
+    for (const p of row.slots) shape.holes.push(roundedRect(p.W, p.D, 0.25, p.x));
+    const g = new THREE.ShapeGeometry(shape, 12); g.rotateX(-Math.PI / 2); return g;
+  }, [key, row.minX, row.maxX]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const grassTufts = useMemo(() => {
+    const r = rng(7 + all.length); const out: [number, number][] = [];
+    const n = (6 + q.plants) * all.length;
+    for (let i = 0; out.length < n && i < n * 6; i++) {
+      const x = row.minX - 2.5 + r() * (row.maxX - row.minX + 5), z = (r() - 0.5) * (row.maxD + 4);
+      if (!onPond(all, x, z, 0.3)) out.push([x, z]);
+    }
+    return out;
+  }, [key, q.plants, all.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <group>
+      <Sky distance={4500} sunPosition={[4, 3, 2]} turbidity={6} rayleigh={1.2} mieCoefficient={0.006} mieDirectionalG={0.8} />
+      <mesh geometry={ground} position={[0, G, 0]} receiveShadow><meshStandardMaterial color="#6fae4f" roughness={1} /></mesh>
+      {grassTufts.map(([x, z], i) => <group key={'g' + i} position={[x, G, z]}><Plant seed={i + 99} height={0.3} color="#5d9a40" /></group>)}
+      <Bushes row={row} G={G} />
+      {row.slots.map((slot) => {
+        const f = facilities.find((x) => x.id === slot.id); if (!f) return null;
+        const focused = f.id === focusId;
+        return (
+          <group key={f.id} position={[slot.x, G - slot.H, 0]} onClick={focused ? undefined : (e) => { e.stopPropagation(); setFacility('pond', f.id); }}>
+            <PondUnit facility={f} fish={fish.filter((p) => p.facilityId === f.id)} q={q} focused={focused} />
+            <LabelAnchor id={`unit:${f.id}`} y={slot.H + 0.45} />
+          </group>
+        );
+      })}
+      {row.ghost && <group position={[row.ghost.x, G, 0]}><Plot W={row.ghost.W} D={row.ghost.D} /></group>}
+    </group>
+  );
+}
+
+/** Where the next pond goes: bare soil marked out with stakes and string, and a sign. */
+function Plot({ W, D }: { W: number; D: number }) {
+  const soil = useMemo(() => { const g = new THREE.ShapeGeometry(roundedRect(W, D, 0.25, 0, new THREE.Shape()) as THREE.Shape, 12); g.rotateX(-Math.PI / 2); return g; }, [W, D]);
+  const corners: [number, number][] = [[-W / 2, -D / 2], [W / 2, -D / 2], [W / 2, D / 2], [-W / 2, D / 2]];
+  const rope = useMemo(() => new THREE.Line(new THREE.BufferGeometry().setFromPoints([...corners, corners[0]].map(([x, z]) => new THREE.Vector3(x, 0.22, z))), new THREE.LineBasicMaterial({ color: '#f2e6c9' })), [W, D]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <group>
+      <mesh geometry={soil} position={[0, 0.01, 0]} receiveShadow><meshStandardMaterial color="#8a6a48" roughness={1} /></mesh>
+      {corners.map(([x, z], i) => <mesh key={i} position={[x, 0.13, z]} castShadow><boxGeometry args={[0.04, 0.26, 0.04]} /><meshStandardMaterial color="#b48a5a" roughness={0.9} /></mesh>)}
+      <primitive object={rope} />
+      <LabelAnchor id="ghost" y={0.55} />
+    </group>
+  );
+}
+
+function PondUnit({ facility, fish, q, focused }: { facility: Facility; fish: Fish[]; q: QualityPreset; focused: boolean }) {
   const [W, H, D] = lvl('pond', facility.level).dims;
   const tank = useMemo(() => pondTank(facility), [facility.level]); // eslint-disable-line react-hooks/exhaustive-deps
   const look = waterLook(facility.waterQuality, facility.cleanliness);
   const seed = hash(facility.id);
-
-  const ground = useMemo(() => {
-    const shape = new THREE.Shape(); shape.moveTo(-15, -15); shape.lineTo(15, -15); shape.lineTo(15, 15); shape.lineTo(-15, 15); shape.lineTo(-15, -15);
-    shape.holes.push(roundedRect(W, D, 0.25));
-    const g = new THREE.ShapeGeometry(shape, 12); g.rotateX(-Math.PI / 2); return g;
-  }, [W, D]);
 
   // stone rim
   const rim = useMemo(() => {
@@ -55,14 +118,9 @@ export function PondScene({ facility, fish, q }: { facility: Facility; fish: Fis
   const filterPts = filters.filter((a) => a.on).map((_, i) => new THREE.Vector3(W / 2 - 0.2, tank.h * 0.6, -D / 2 + 0.2 + i * 0.3));
 
   const decor = facility.decorations.map((id, i) => ({ id, i, model: ITEM_BY_ID[id]?.decor?.model ?? '' }));
-  const grassTufts = useMemo(() => {
-    const r = rng(seed + 9); return Array.from({ length: 6 + q.plants }, () => { const a = r() * Math.PI * 2, rad = Math.max(W, D) * (0.65 + r() * 0.6); return [Math.cos(a) * rad, Math.sin(a) * rad * 0.8] as [number, number]; });
-  }, [W, D, q.plants, seed]);
 
   return (
     <group>
-      <Sky distance={4500} sunPosition={[4, 3, 2]} turbidity={6} rayleigh={1.2} mieCoefficient={0.006} mieDirectionalG={0.8} />
-      <mesh geometry={ground} position={[0, H, 0]} receiveShadow><meshStandardMaterial color="#6fae4f" roughness={1} /></mesh>
       <primitive object={rim} />
       {/* pond basin */}
       <mesh position={[0, 0, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow><planeGeometry args={[W, D]} /><meshStandardMaterial color="#7d7458" roughness={1} /></mesh>
@@ -90,11 +148,7 @@ export function PondScene({ facility, fish, q }: { facility: Facility; fish: Fis
       {aerators.map((e, i) => <group key={e.id} position={[-W * 0.25 + i * 0.3, 0.02, D * 0.1]} scale={2}><AirStone /></group>)}
       <Bubbles emitters={[...airPts, ...filterPts]} top={tank.h - 0.03} count={q.bubbles} />
       <Murk w={W} h={tank.h} d={D} amount={Math.min(1, facility.waste / 100 + (100 - facility.cleanliness) / 200)} />
-      {/* garden */}
-      {grassTufts.map(([x, z], i) => <group key={'g' + i} position={[x, H, z]}><Plant seed={i + 99} height={0.3} color="#5d9a40" /></group>)}
-      <Bushes W={W} D={D} H={H} seed={seed} />
-
-      <FishSchool facilityId={facility.id} tank={tank} fish={fish} detail={q.fishDetail} />
+      <FishSchool facilityId={facility.id} tank={tank} fish={fish} detail={focused ? q.fishDetail : Math.min(16, q.fishDetail)} interactive={focused} />
       <WaterSurface W={W} D={D} y={tank.h} color={look.color} dirt={look.dirt} />
       <mesh position={[0, tank.h / 2, 0]} renderOrder={2}>
         <boxGeometry args={[W, tank.h, D]} />
@@ -116,15 +170,20 @@ function PondWalls({ W, H, D }: { W: number; H: number; D: number }) {
   );
 }
 
-function Bushes({ W, D, H, seed }: { W: number; D: number; H: number; seed: number }) {
-  const r = rng(seed + 77);
+/** Bushes behind the row of ponds, at both ends, and a few far in front, never on a pond. */
+function Bushes({ row, G }: { row: Row; G: number }) {
+  const all = row.ghost ? [...row.slots, row.ghost] : row.slots;
+  const r = rng(77);
+  const n = 6 + all.length * 3; const out: { x: number; z: number; s: number }[] = [];
+  for (let i = 0; out.length < n && i < n * 8; i++) {
+    const side = r();
+    const x = side < 0.15 ? row.minX - 1.2 - r() * 1.5 : side < 0.3 ? row.maxX + 1.2 + r() * 1.5 : row.minX - 1 + r() * (row.maxX - row.minX + 2);
+    const z = side < 0.3 ? (r() - 0.5) * row.maxD * 2 : side < 0.85 ? -row.maxD / 2 - 1 - r() * 1.6 : row.maxD / 2 + 2.6 + r() * 1.2;
+    if (!onPond(all, x, z, 0.8)) out.push({ x, z, s: 0.3 + r() * 0.4 });
+  }
   return (
     <group>
-      {Array.from({ length: 9 }, (_, i) => {
-        const a = (i / 9) * Math.PI * 2 + r() * 0.3, rad = Math.max(W, D) * 1.2 + r() * 1.5;
-        const s = 0.3 + r() * 0.4;
-        return <mesh key={i} position={[Math.cos(a) * rad, H + s * 0.6, Math.sin(a) * rad]} castShadow><icosahedronGeometry args={[s, 1]} /><meshStandardMaterial color={i % 2 ? '#3f7d35' : '#4f8f3c'} roughness={1} flatShading /></mesh>;
-      })}
+      {out.map((b, i) => <mesh key={i} position={[b.x, G + b.s * 0.6, b.z]} castShadow><icosahedronGeometry args={[b.s, 1]} /><meshStandardMaterial color={i % 2 ? '#3f7d35' : '#4f8f3c'} roughness={1} flatShading /></mesh>)}
     </group>
   );
 }

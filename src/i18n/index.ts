@@ -38,7 +38,7 @@ const D = {
   graphics: ['Kualitas grafis', 'Graphics quality'], low: ['Rendah', 'Low'], medium: ['Sedang', 'Medium'], high: ['Tinggi', 'High'], ultra: ['Ultra', 'Ultra'],
   sound: ['Efek suara', 'Sound effects'], music: ['Musik', 'Music'], camera_speed: ['Kecepatan kamera', 'Camera speed'], invert_zoom: ['Balik arah zoom', 'Invert zoom'], language: ['Bahasa', 'Language'],
   save: ['Simpan', 'Save'], cancel: ['Batal', 'Cancel'], close: ['Tutup', 'Close'], account: ['Akun', 'Account'], change_password: ['Ganti kata sandi', 'Change password'],
-  buy_facility: ['Beli fasilitas baru', 'Buy a new facility'], add_aquarium: ['Tambah akuarium', 'Add aquarium'], add_pond: ['Tambah kolam', 'Add pond'],
+  buy_facility: ['Beli fasilitas baru', 'Buy a new facility'], add_aquarium: ['Tambah akuarium', 'Add aquarium'], add_pond: ['Tambah kolam', 'Add pond'], expand_aquarium: ['Lahan akuarium baru', 'Space for a new aquarium'], expand_pond: ['Lahan kolam baru', 'Plot for a new pond'],
   new_tank_hint: ['Termasuk filter dasar. Bakteri baik perlu tumbuh dulu, jadi mulai dengan sedikit ikan.', 'Includes a basic filter. Good bacteria still need to grow, so start with a few fish.'], max: ['Maksimal', 'Max'], cost: ['Biaya', 'Cost'], qty: ['Jumlah', 'Qty'], use: ['Pakai', 'Use'],
   loading: ['Memuat dunia ikanmu…', 'Loading your fish world…'], retry: ['Coba lagi', 'Retry'], compat_warn: ['Ada ikan yang tidak cocok tinggal bersama', 'Some fish are not compatible together'],
   stats: ['Statistik', 'Statistics'], member_since: ['Bermain sejak', 'Playing since'], collection_value: ['Nilai koleksi', 'Collection value'],

@@ -32,7 +32,7 @@ export function FacilityScreen({ kind }: { kind: FacilityKind }) {
 
   return (
     <div className="facility">
-      <div className="stage" data-testid="stage"><World3D facility={facility} fish={fish} /></div>
+      <div className="stage" data-testid="stage"><World3D facility={facility} facilities={list} fish={view.fish} /></div>
 
       <div className="hud-top">
         <div className="hud-card">

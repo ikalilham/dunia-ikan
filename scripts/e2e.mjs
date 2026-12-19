@@ -121,7 +121,7 @@ async function run(viewport, tag) {
   // add a second aquarium: locked at level 1, then (test setup) give level 3 + coins in the local save
   await page.getByTestId('nav-home').click();
   check(`${tag}: add-aquarium card locked at level 1`, (await page.getByTestId('add-card-aquarium').innerText()).includes('🔒'));
-  await page.evaluate(() => { const k = 'dunia-ikan-local-v1'; const s = JSON.parse(localStorage.getItem(k)); s.xp = 400; s.coins = 1000; localStorage.setItem(k, JSON.stringify(s)); });
+  await page.evaluate(() => { const k = 'dunia-ikan-local-v1'; const s = JSON.parse(localStorage.getItem(k)); s.xp = 600; s.coins = 3000; localStorage.setItem(k, JSON.stringify(s)); });
   await page.reload(); await page.getByTestId('coins').waitFor({ timeout: 15000 });
   await page.getByTestId('nav-home').click();
   const addBtn = page.getByTestId('add-aquarium');
@@ -130,10 +130,32 @@ async function run(viewport, tag) {
   const sel = await page.locator('.hud-title select').evaluate((el) => ({ n: el.options.length, cur: el.options[el.selectedIndex].text }));
   check(`${tag}: second aquarium bought and opened`, sel.n === 2 && sel.cur === 'Akuarium 2', JSON.stringify(sel));
   const coins4 = Number((await page.getByTestId('coins').innerText()).replace(/\D/g, ''));
-  check(`${tag}: second aquarium cost 600`, coins4 <= 400, String(coins4));
-  await page.getByRole('tab', { name: 'Filter' }).click({ timeout: 3000 }).catch(() => {});
-  await page.waitForTimeout(800);
+  check(`${tag}: second aquarium cost 600`, coins4 <= 2400 && coins4 > 2000, String(coins4));
+  await page.waitForTimeout(1500);
   await page.screenshot({ path: `${OUT}/${tag}-new-aquarium.png` });
+  // the old aquarium stands next to the new one, with an empty cabinet for the next
+  check(`${tag}: neighbour aquarium labelled in 3D`, (await page.getByTestId('unit-label').allTextContents()).includes('Akuarium Utama'));
+  // zoom out to see the whole row
+  const box = await page.getByTestId('stage').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.35);
+  for (let i = 0; i < 12; i++) { await page.mouse.wheel(0, 400); await page.waitForTimeout(60); }
+  await page.waitForTimeout(1200);
+  await page.screenshot({ path: `${OUT}/${tag}-aquarium-zoomout.png` });
+  check(`${tag}: expansion spot shown for 3rd aquarium`, await page.getByTestId('ghost-aquarium').isVisible());
+  await page.getByText('Akuarium Utama', { exact: true }).and(page.getByTestId('unit-label')).click();
+  await page.waitForTimeout(1200);
+  const cur = await page.locator('.hud-title select').evaluate((el) => el.options[el.selectedIndex].text);
+  check(`${tag}: tapping neighbour switches to it`, cur === 'Akuarium Utama', cur);
+  await page.screenshot({ path: `${OUT}/${tag}-aquarium-row.png` });
+  // pond: dig a second pond from the staked-out plot in the garden
+  await page.getByTestId('nav-pond').click(); await page.waitForTimeout(1200);
+  const plotBtn = page.getByTestId('ghost-pond').getByTestId('add-pond');
+  await plotBtn.click(); await plotBtn.click();
+  await page.waitForTimeout(1800);
+  const ponds = await page.locator('.hud-title select').evaluate((el) => [...el.options].map((o) => o.text));
+  check(`${tag}: second pond dug from the plot`, ponds.length === 2 && ponds.includes('Kolam 2'), JSON.stringify(ponds));
+  check(`${tag}: old pond visible next to the new one`, (await page.getByTestId('unit-label').allTextContents()).includes('Kolam Utama'));
+  await page.screenshot({ path: `${OUT}/${tag}-pond-row.png` });
   await page.getByTestId('nav-home').click(); await page.waitForTimeout(300);
   await page.screenshot({ path: `${OUT}/${tag}-home-add.png`, fullPage: true });
   await page.getByTestId('nav-settings').click();
