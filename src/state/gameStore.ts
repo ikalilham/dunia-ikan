@@ -87,8 +87,14 @@ export const useGame = create<GameStore>((set, get) => ({
     const id = newActionId();
     set({ busy: true, status: b.kind === 'local' ? 'local' : 'saving' });
     try {
+      const before = new Set(get().state?.facilities.map((f) => f.id) ?? []);
       const r = await b.act(a, id);
       set({ state: r.state, view: r.state, status: b.kind === 'local' ? 'local' : 'saved' });
+      if (a.type === 'buyFacility') {
+        // jump straight into the new aquarium / pond
+        const nf = r.state.facilities.find((f) => f.kind === a.kind && !before.has(f.id));
+        if (nf) set({ facilityId: { ...get().facilityId, [a.kind]: nf.id }, screen: a.kind, selectedFish: null });
+      }
       if (r.message) get().toast(tx(get().lang(), r.message), 'ok');
       // visual feedback
       if (a.type === 'feed' || a.type === 'clean' || a.type === 'waterChange') {

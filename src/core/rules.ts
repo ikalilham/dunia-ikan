@@ -365,7 +365,11 @@ export function applyAction(s0: WorldState, a: Action, now: Date, rnd: () => num
       if (levelFromXp(s.xp) < offer.level) throw new GameError('level_required', { level: offer.level });
       pay(s, offer.cost);
       const nf = newFacility(a.kind, `${a.kind === 'pond' ? 'Kolam' : 'Akuarium'} ${owned + 1}`);
+      // comes with a basic filter, but a new tank has no good bacteria yet (it must cycle)
+      nf.equipment = [{ id: uid(), itemId: 'filter_basic', level: 1, on: true, media: [slot('media_sponge'), slot('media_ceramic')] }];
       s.facilities.push(nf); addXp(s, 'upgrade', now);
+      message = t(`${nf.name} siap! Filter dasar terpasang. Air baru belum punya bakteri baik: mulai dengan sedikit ikan atau pakai bakteri botolan.`,
+        `${nf.name} is ready! A basic filter is installed. New water has no good bacteria yet: start with a few fish or use bottled bacteria.`);
       break;
     }
     case 'renameFacility': {

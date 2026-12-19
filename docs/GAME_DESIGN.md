@@ -83,7 +83,18 @@ Satu porsi memberi makan semua ikan yang sesuai di fasilitas. **Overfeeding**: p
 | 4 | 520 / 12 / 2.600 / 10 | 9.000 / 12 / 4.000 / 11 |
 | 5 | 900 / 16 / 5.500 / 14 | 15.000 / 16 / 8.000 / 15 |
 
-Fasilitas tambahan: akuarium ke-2 1.500 koin (level 8), ke-3 4.000 (level 13); kolam ke-2 3.000 (level 10).
+### Tambah akuarium & kolam (v1.2)
+
+Pemain bisa memiliki sampai **5 akuarium** dan **4 kolam**. Tombol "Tambah akuarium / Tambah kolam" ada di Beranda dan di samping nama fasilitas di layar akuarium/kolam (juga di Toko → Fasilitas).
+
+| Ke- | Akuarium (koin / level pemain) | Kolam (koin / level pemain) |
+|---|---|---|
+| 2 | 600 / 3 | 1.500 / 5 |
+| 3 | 1.500 / 6 | 4.000 / 9 |
+| 4 | 3.500 / 10 | 8.000 / 13 |
+| 5 | 7.000 / 14 | – |
+
+Fasilitas baru mulai di level 1, sudah berisi **filter dasar dengan spons + ring keramik**, tetapi airnya baru: bakteri baik belum tumbuh, jadi siklus nitrogen harus berjalan dulu (mulai dengan sedikit ikan, atau pakai bakteri botolan). Harga, level, dan batas jumlah diperiksa di server (`di_apply` di migrasi 0009).
 
 ## Level & XP
 

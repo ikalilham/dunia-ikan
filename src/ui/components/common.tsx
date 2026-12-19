@@ -61,10 +61,10 @@ export function Tabs<T extends string>({ value, options, onChange }: { value: T;
 }
 
 /** Confirm-on-second-tap button for actions that spend coins or remove things. */
-export function ConfirmButton({ children, confirm, onConfirm, className = '', disabled }: { children: ReactNode; confirm: ReactNode; onConfirm: () => void; className?: string; disabled?: boolean }) {
+export function ConfirmButton({ children, confirm, onConfirm, className = '', disabled, title, 'data-testid': testId }: { children: ReactNode; confirm: ReactNode; onConfirm: () => void; className?: string; disabled?: boolean; title?: string; 'data-testid'?: string }) {
   const [armed, setArmed] = useState(false);
   return (
-    <button className={`${className} ${armed ? 'armed' : ''}`} disabled={disabled}
+    <button className={`${className} ${armed ? 'armed' : ''}`} disabled={disabled} title={title} data-testid={testId}
       onClick={() => { if (armed) { setArmed(false); onConfirm(); } else { setArmed(true); setTimeout(() => setArmed(false), 3000); } }}>
       {armed ? confirm : children}
     </button>

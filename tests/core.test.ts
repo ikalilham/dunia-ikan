@@ -209,3 +209,41 @@ describe('water chemistry and filter media', () => {
     expect(aq(b).ph).toBeLessThan(7.1);
   });
 });
+
+describe('more aquariums and ponds', () => {
+  it('buys extra facilities with a basic uncycled filter, gated by level, coins and a maximum', () => {
+    let s = fresh();
+    expect(() => applyAction(s, { type: 'buyFacility', kind: 'aquarium' }, T0)).toThrow('level_required');
+    s.xp = xpForLevel(12); s.coins = 600 - 1;
+    expect(() => applyAction(s, { type: 'buyFacility', kind: 'aquarium' }, T0)).toThrow('not_enough_coins');
+    s.coins = 600; // exactly the price of the 2nd aquarium
+    const r = applyAction(s, { type: 'buyFacility', kind: 'aquarium' }, T0, noRng);
+    s = r.state; s.coins = 100000;
+    const nf = s.facilities.find((f) => f.name === 'Akuarium 2')!;
+    expect(nf.kind).toBe('aquarium');
+    expect(nf.equipment[0].itemId).toBe('filter_basic');
+    expect(nf.equipment[0].media!.map((m) => m.itemId)).toEqual(['media_sponge', 'media_ceramic']);
+    expect(nf.bacteriaA).toBeLessThan(5);
+    expect(r.message?.id).toMatch(/^Akuarium 2 siap!/);
+    s = applyAction(s, { type: 'buyFacility', kind: 'aquarium' }, T0, noRng).state;
+    s = applyAction(s, { type: 'buyFacility', kind: 'aquarium' }, T0, noRng).state;
+    expect(() => applyAction(s, { type: 'buyFacility', kind: 'aquarium' }, T0)).toThrow('level_required');
+    s.xp = xpForLevel(20);
+    s = applyAction(s, { type: 'buyFacility', kind: 'aquarium' }, T0, noRng).state;
+    expect(() => applyAction(s, { type: 'buyFacility', kind: 'aquarium' }, T0)).toThrow('max_facilities');
+    for (let i = 0; i < 3; i++) s = applyAction(s, { type: 'buyFacility', kind: 'pond' }, T0, noRng).state;
+    expect(() => applyAction(s, { type: 'buyFacility', kind: 'pond' }, T0)).toThrow('max_facilities');
+    expect(s.facilities.filter((f) => f.kind === 'aquarium').length).toBe(5);
+    expect(s.facilities.filter((f) => f.kind === 'pond').length).toBe(4);
+  });
+  it('a new tank with fish goes through the nitrogen cycle', () => {
+    let s = fresh(); s.xp = xpForLevel(12); s.coins = 100000;
+    s = applyAction(s, { type: 'buyFacility', kind: 'aquarium' }, T0, noRng).state;
+    const nf = s.facilities.find((f) => f.name === 'Akuarium 2')!;
+    s = applyAction(s, { type: 'buyFish', speciesId: 'oranda', facilityId: nf.id }, T0, noRng).state;
+    simulateWorld(s, at(72), noRng);
+    const after = s.facilities.find((f) => f.id === nf.id)!;
+    expect(after.ammonia + after.nitrite).toBeGreaterThan(0.05);
+    expect(after.bacteriaA).toBeGreaterThan(nf.bacteriaA);
+  });
+});

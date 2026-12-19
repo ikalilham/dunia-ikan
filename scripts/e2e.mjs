@@ -117,6 +117,25 @@ async function run(viewport, tag) {
   await page.getByTestId('coins').waitFor({ timeout: 15000 });
   const coins3 = (await page.getByTestId('coins').innerText()).replace(/\D/g, '');
   check(`${tag}: progress persists after reload`, coins3 === coins2, coins3);
+
+  // add a second aquarium: locked at level 1, then (test setup) give level 3 + coins in the local save
+  await page.getByTestId('nav-home').click();
+  check(`${tag}: add-aquarium card locked at level 1`, (await page.getByTestId('add-card-aquarium').innerText()).includes('🔒'));
+  await page.evaluate(() => { const k = 'dunia-ikan-local-v1'; const s = JSON.parse(localStorage.getItem(k)); s.xp = 400; s.coins = 1000; localStorage.setItem(k, JSON.stringify(s)); });
+  await page.reload(); await page.getByTestId('coins').waitFor({ timeout: 15000 });
+  await page.getByTestId('nav-home').click();
+  const addBtn = page.getByTestId('add-aquarium');
+  await addBtn.click(); await addBtn.click();
+  await page.locator('.hud-title select').waitFor({ timeout: 5000 });
+  const sel = await page.locator('.hud-title select').evaluate((el) => ({ n: el.options.length, cur: el.options[el.selectedIndex].text }));
+  check(`${tag}: second aquarium bought and opened`, sel.n === 2 && sel.cur === 'Akuarium 2', JSON.stringify(sel));
+  const coins4 = Number((await page.getByTestId('coins').innerText()).replace(/\D/g, ''));
+  check(`${tag}: second aquarium cost 600`, coins4 <= 400, String(coins4));
+  await page.getByRole('tab', { name: 'Filter' }).click({ timeout: 3000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: `${OUT}/${tag}-new-aquarium.png` });
+  await page.getByTestId('nav-home').click(); await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/${tag}-home-add.png`, fullPage: true });
   await page.getByTestId('nav-settings').click();
   await page.getByTestId('q-low').click();
   await page.getByTestId('nav-aquarium').click(); await page.waitForTimeout(1500);

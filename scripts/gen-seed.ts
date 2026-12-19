@@ -1,4 +1,4 @@
-// Generates the catalog migration (latest: 20261218000006_catalog_v2.sql) from the TypeScript catalogs,
+// Generates the catalog migration (latest: 20261219000008_catalog_v3.sql) from the TypeScript catalogs,
 // so the server and client always use identical game data.
 // Run: npm run gen:seed
 import { writeFileSync } from 'node:fs';
@@ -51,5 +51,5 @@ sql += `insert into public.shop_catalog (entry_type, ref_id, section, sort) valu
 sql += rows([...SPECIES.map((s, i) => ['fish', s.id, s.category, i]), ...ITEMS.filter((i) => i.price > 0).map((it, i) => ['item', it.id, it.category, i])]);
 sql += `\non conflict (entry_type, ref_id) do update set section = excluded.section, sort = excluded.sort;\n`;
 
-writeFileSync(new URL('../supabase/migrations/20261218000006_catalog_v2.sql', import.meta.url), sql);
+writeFileSync(new URL('../supabase/migrations/20261219000008_catalog_v3.sql', import.meta.url), sql);
 console.log('wrote catalog seed:', SPECIES.length, 'species,', ITEMS.length, 'items,', CHALLENGES.length, 'challenges');

@@ -7,6 +7,7 @@ import { ITEM_BY_ID } from '../../core/catalog/items';
 import { SPECIES_BY_ID } from '../../core/catalog/species';
 import { levelFromXp } from '../../core/progression';
 import { ammoniaToxicity, compatStress, equipmentStats, marketValue, phDeviation, sellPrice, stageOf, weightGrams } from '../../core/sim';
+import { AddFacility } from '../components/AddFacility';
 import { Bar, Coin, ConfirmButton, Empty, FishGlyph, Modal, Pill, Rarity, Tabs, fmt, useT } from '../components/common';
 
 type Tab = 'fish' | 'care' | 'water' | 'filter' | 'equip' | 'decor' | 'facility';
@@ -43,6 +44,7 @@ export function FacilityScreen({ kind }: { kind: FacilityKind }) {
             ) : <b>{facility.name}</b>}
             <Pill>Lv {facility.level}</Pill>
             <Pill>{fish.length}/{L.capacity} {t('fish').toLowerCase()}</Pill>
+            <AddFacility kind={kind} compact />
           </div>
           <div className="hud-bars">
             <Bar label={t('water_quality')} value={facility.waterQuality} />

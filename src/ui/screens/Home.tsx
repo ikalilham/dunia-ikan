@@ -4,6 +4,7 @@ import { SPECIES } from '../../core/catalog/species';
 import { allChallengeStatus, levelProgress } from '../../core/progression';
 import { marketValue } from '../../core/sim';
 import { Bar, Coin, Pill, useT } from '../components/common';
+import { AddFacility } from '../components/AddFacility';
 
 export function HomeScreen() {
   const { t, x, lang } = useT();
@@ -36,7 +37,7 @@ export function HomeScreen() {
       )}
 
       <div className="grid2">
-        {view.facilities.map((f) => {
+        {[...view.facilities].sort((a, b) => (a.kind === b.kind ? 0 : a.kind === 'aquarium' ? -1 : 1)).map((f) => {
           const fish = view.fish.filter((p) => p.facilityId === f.id);
           const L = lvl(f.kind, f.level);
           const hungry = fish.filter((p) => p.hunger > 60).length;
@@ -54,6 +55,8 @@ export function HomeScreen() {
             </button>
           );
         })}
+        <AddFacility kind="aquarium" />
+        <AddFacility kind="pond" />
       </div>
 
       <section className="card">

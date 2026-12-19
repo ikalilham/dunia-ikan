@@ -28,10 +28,10 @@ export const FACILITY_LEVELS: Record<FacilityKind, FacilityLevel[]> = {
   ]
 };
 
-/** Buying an extra facility. Index 0 = the free starter. */
+/** Buying an extra facility. Index 0 = the free starter. Each bought facility comes with a basic filter (sponge + ceramic), not yet cycled. */
 export const EXTRA_FACILITY = {
-  aquarium: [{ cost: 0, level: 1 }, { cost: 1500, level: 8 }, { cost: 4000, level: 13 }],
-  pond: [{ cost: 0, level: 1 }, { cost: 3000, level: 10 }]
+  aquarium: [{ cost: 0, level: 1 }, { cost: 600, level: 3 }, { cost: 1500, level: 6 }, { cost: 3500, level: 10 }, { cost: 7000, level: 14 }],
+  pond: [{ cost: 0, level: 1 }, { cost: 1500, level: 5 }, { cost: 4000, level: 9 }, { cost: 8000, level: 13 }]
 } as const;
 
 export const lvl = (kind: FacilityKind, level: number) => FACILITY_LEVELS[kind][Math.max(1, Math.min(5, level)) - 1];

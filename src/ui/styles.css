@@ -254,3 +254,9 @@ label.check { display: flex; align-items: center; gap: .5em; color: var(--text);
 .slot.k-zeolite { border-left-color: #9fd3e8; } .slot.k-buffer { border-left-color: #f0e6d2; } .slot.k-acid { border-left-color: #8b5a2b; }
 .slot .mini { display: grid; grid-template-columns: 3.2em 1fr; align-items: center; gap: .4rem; font-size: .7rem; color: var(--muted); }
 .thermo { margin-top: .4rem; }
+
+/* add aquarium / pond */
+.fac-card.add { border-style: dashed; background: linear-gradient(160deg, #163f4d, #0e2e39); align-content: start; }
+.fac-card.add.pond { background: linear-gradient(160deg, #1d4a36, #10302a); }
+.fac-card.add .btn { justify-self: start; }
+.btn.small.add-fac { padding: .15rem .5rem; font-size: .8rem; min-height: 0; }
